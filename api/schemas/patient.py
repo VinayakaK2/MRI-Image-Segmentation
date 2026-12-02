@@ -3,6 +3,31 @@
 from typing import Dict, List, Optional
 from pydantic import BaseModel, ConfigDict
 
+from api.schemas.common import TensorIntensityStats
+from api.schemas.inference import CategoricalMaskPayload
+
+
+class SelectedSlicePreview(BaseModel):
+    """Original MRI slice preview and optional GT annotation for interactive inspection prior to inference."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    patient_id: str
+    slice_index: int
+    ed_frame: int
+    pathology_group: str
+    height: int
+    width: int
+    voxel_spacing: Optional[List[float]] = None
+    dtype: str
+    intensity_stats: TensorIntensityStats
+    original_png_base64: str
+    display_mapping_note: str
+    orientation_note: str
+    affine_preserved: bool
+    ground_truth_available: bool
+    ground_truth_display_space_mask: Optional[CategoricalMaskPayload] = None
+
 
 class SliceMetadataItem(BaseModel):
     """Metadata for a single 2D End-Diastole slice from the test manifest."""
@@ -48,3 +73,4 @@ class PatientsResponse(BaseModel):
     patient_count: int
     total_slices: int
     patients: List[TestPatientItem]
+    selected_slice_preview: Optional[SelectedSlicePreview] = None

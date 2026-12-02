@@ -3,6 +3,7 @@ import { BaselineMetricCards } from "@/components/dashboard/BaselineMetricCards"
 import { ExperimentOverviewTable } from "@/components/dashboard/ExperimentOverviewTable";
 import { MitigationSummarySection } from "@/components/dashboard/MitigationSummarySection";
 import { OverviewHeader } from "@/components/dashboard/OverviewHeader";
+import { OverviewSectionNav } from "@/components/dashboard/OverviewSectionNav";
 import { PerformanceComparisonChart } from "@/components/dashboard/PerformanceComparisonChart";
 import { ProjectModelSummary } from "@/components/dashboard/ProjectModelSummary";
 import { QuickActionsSection } from "@/components/dashboard/QuickActionsSection";
@@ -43,9 +44,12 @@ export function OverviewPage() {
     experimentsError instanceof ApiClientError ? experimentsError.errorCode : undefined;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Section A: Page Header */}
       <OverviewHeader overview={overviewQuery.data} />
+
+      {/* Section B: Compact In-Page Section Navigation */}
+      <OverviewSectionNav />
 
       {/* Sections C & D: Baseline Metrics & Project Summary */}
       {overviewQuery.isLoading ? (
@@ -68,7 +72,10 @@ export function OverviewPage() {
         />
       ) : (
         <>
-          <BaselineMetricCards overview={overviewQuery.data} />
+          <BaselineMetricCards
+            overview={overviewQuery.data}
+            phase4={experimentsQuery.data?.phase4}
+          />
           <ProjectModelSummary overview={overviewQuery.data} />
         </>
       )}

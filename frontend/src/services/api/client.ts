@@ -34,10 +34,15 @@ interface FetchJsonOptions {
   timeoutMs?: number;
 }
 
-/** Performs a typed GET request against the local FastAPI backend with abort & timeout support. */
-export async function fetchApiJson<T>(
+interface RequestJsonOptions extends FetchJsonOptions {
+  method: "GET" | "POST";
+  body?: unknown;
+}
+
+/** Executes a typed HTTP JSON request against the local FastAPI backend with abort & timeout support. */
+async function requestApiJson<T>(
   path: string,
-  options: FetchJsonOptions = {}
+  options: RequestJsonOptions
 ): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   const controller = new AbortController();
@@ -53,9 +58,15 @@ export async function fetchApiJson<T>(
   }
 
   try {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (options.method === "POST") {
+      headers["Content-Type"] = "application/json";
+    }
+
     const response = await fetch(url, {
-      method: "GET",
-      headers: { Accept: "application/json" },
+      method: options.method,
+      headers,
+      body: options.method === "POST" ? JSON.stringify(options.body ?? {}) : undefined,
       signal: controller.signal,
     });
 
@@ -91,7 +102,6 @@ export async function fetchApiJson<T>(
       throw err;
     }
     if (err instanceof DOMException && err.name === "AbortError") {
-      // Distinguish caller cancellation from internal request timeout
       if (options.signal?.aborted) {
         throw err;
       }
@@ -114,4 +124,26 @@ export async function fetchApiJson<T>(
       options.signal.removeEventListener("abort", forwardAbort);
     }
   }
+}
+
+/** Performs a typed GET request against the local FastAPI backend with abort & timeout support. */
+export async function fetchApiJson<T>(
+  path: string,
+  options: FetchJsonOptions = {}
+): Promise<T> {
+  return requestApiJson<T>(path, { ...options, method: "GET" });
+}
+
+/** Performs a typed POST request against the local FastAPI backend with abort & timeout support. */
+export async function postApiJson<TResponse>(
+  path: string,
+  body: unknown,
+  options: FetchJsonOptions = {}
+): Promise<TResponse> {
+  return requestApiJson<TResponse>(path, {
+    ...options,
+    method: "POST",
+    body,
+    timeoutMs: options.timeoutMs ?? 30000,
+  });
 }

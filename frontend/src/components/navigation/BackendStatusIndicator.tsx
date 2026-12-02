@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { StatusBadge, type StatusTone } from "@/components/common/StatusBadge";
 import { ApiClientError } from "@/services/api/client";
@@ -25,7 +26,7 @@ export function resolveBackendConnectionState(
     return {
       state: "Initializing",
       tone: "warning",
-      detail: "Checking local FastAPI backend health…",
+      detail: "Checking local Research API health…",
     };
   }
 
@@ -36,7 +37,7 @@ export function resolveBackendConnectionState(
       return {
         state: "Disconnected",
         tone: "error",
-        detail: "Local FastAPI backend is unreachable at http://127.0.0.1:8000.",
+        detail: "Local Research API is unreachable at http://127.0.0.1:8000.",
       };
     }
     return {
@@ -47,10 +48,11 @@ export function resolveBackendConnectionState(
   }
 
   if (health.status === "ok" && health.model_initialized) {
+    const pytorchText = health.pytorch_version ? `PyTorch ${health.pytorch_version}` : "PyTorch unavailable";
     return {
       state: "Connected",
       tone: "success",
-      detail: `FastAPI ${health.backend_version} · PyTorch ${health.pytorch_version ?? "N/A"} · Device ${health.device_active.toUpperCase()}`,
+      detail: `Research API v${health.backend_version} · ${pytorchText} · ${health.device_active.toUpperCase()}`,
     };
   }
 
@@ -59,11 +61,11 @@ export function resolveBackendConnectionState(
     tone: "warning",
     detail:
       health.model_load_error ??
-      `Backend status is '${health.status}' (model_initialized=${String(health.model_initialized)}).`,
+      `Research API v${health.backend_version} status '${health.status}' (model_initialized=${String(health.model_initialized)}).`,
   };
 }
 
-/** Header indicator displaying live FastAPI health state and manual refresh button. */
+/** Compact header indicator displaying live Research API state, verified metadata popover, and refresh control. */
 export function BackendStatusIndicator({
   health,
   isLoading,
@@ -72,14 +74,38 @@ export function BackendStatusIndicator({
   onRefresh,
   isFetching,
 }: BackendStatusIndicatorProps) {
+  const [showDetails, setShowDetails] = useState(false);
   const resolved = resolveBackendConnectionState(health, isLoading, isError, error);
 
   return (
-    <div className="flex items-center gap-1.5">
-      <StatusBadge tone={resolved.tone} dot title={resolved.detail}>
-        <span className="hidden md:inline">Backend:</span>
-        <span>{resolved.state}</span>
-      </StatusBadge>
+    <div className="relative flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => setShowDetails((prev) => !prev)}
+        onBlur={() => setShowDetails(false)}
+        aria-expanded={showDetails}
+        aria-label={`Backend status: ${resolved.state}. ${resolved.detail}`}
+        title={resolved.detail}
+        className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <StatusBadge tone={resolved.tone} dot>
+          <span className="hidden md:inline">Backend:</span>
+          <span>{resolved.state}</span>
+        </StatusBadge>
+      </button>
+
+      {showDetails && (
+        <div
+          role="status"
+          className="absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border border-border-subtle bg-surface p-3 text-xs text-ink shadow-lg"
+        >
+          <div className="font-semibold text-ink">Local Research API</div>
+          <p className="mt-1 font-mono text-[11px] leading-relaxed text-ink-secondary">
+            {resolved.detail}
+          </p>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={onRefresh}

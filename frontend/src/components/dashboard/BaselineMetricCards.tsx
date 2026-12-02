@@ -1,14 +1,18 @@
+import { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { InfoTooltip } from "@/components/common/InfoTooltip";
-import type { OverviewResponse } from "@/types/api";
+import type { OverviewResponse, Phase4Payload } from "@/types/api";
 import {
   findBaselineMetricByAggregation,
   findCanonicalCheckpoint,
+  formatConfidenceInterval,
   formatInteger,
   formatScore,
 } from "@/utils/formatters";
 
 interface BaselineMetricCardsProps {
   overview: OverviewResponse;
+  phase4?: Phase4Payload | null;
 }
 
 interface MetricCardSpec {
@@ -22,7 +26,9 @@ interface MetricCardSpec {
 }
 
 /** Section C: Five baseline metric cards populated strictly from verified backend data. */
-export function BaselineMetricCards({ overview }: BaselineMetricCardsProps) {
+export function BaselineMetricCards({ overview, phase4 }: BaselineMetricCardsProps) {
+  const [showMethodNotes, setShowMethodNotes] = useState(false);
+
   const canonical = findCanonicalCheckpoint(overview.checkpoints);
   const checkpointVerified = Boolean(canonical?.integrity_verified);
 
@@ -34,6 +40,11 @@ export function BaselineMetricCards({ overview }: BaselineMetricCardsProps) {
     overview.baseline_metrics,
     "slice_level"
   );
+  const cleanPhase4 = phase4?.available
+    ? phase4.conditions.find((c) => c.condition_id === "clean_baseline")
+    : undefined;
+  const cleanIouStats = cleanPhase4?.patient_level_summary?.mean_iou_foreground;
+  const cleanDiceStats = cleanPhase4?.patient_level_summary?.mean_dice_foreground;
 
   const verifiedDice =
     checkpointVerified && patientPooled?.mean_dice_foreground !== null && patientPooled?.mean_dice_foreground !== undefined
@@ -52,30 +63,33 @@ export function BaselineMetricCards({ overview }: BaselineMetricCardsProps) {
       value: verifiedDice,
       unit:
         checkpointVerified && patientPooled?.std_dice_foreground != null
-          ? `± ${patientPooled.std_dice_foreground.toFixed(4)} SD`
-          : "Foreground (RV, MYO, LV)",
+          ? `± ${patientPooled.std_dice_foreground.toFixed(4)} SD across ${patientPooled.sample_count} patients`
+          : "Macro FG (RV, MYO, LV)",
       aggregationLabel: patientPooled
-        ? `Patient-level 3D Pooled (n=${patientPooled.sample_count})`
-        : "Patient-level 3D Pooled",
+        ? `Per-patient 3D pooled-voxel FG (n=${patientPooled.sample_count})`
+        : "Per-patient 3D pooled-voxel FG",
       context: sliceLevel
-        ? `Slice-level avg (n=${sliceLevel.sample_count}): ${formatScore(sliceLevel.mean_dice_foreground, 4)}`
+        ? `Slice 2D unweighted mean (n=${sliceLevel.sample_count}): ${formatScore(sliceLevel.mean_dice_foreground, 4)}`
         : "Clean held-out test cohort",
       tooltip:
-        "3D voxel-pooled macro foreground Dice across RV, MYO, and LV summed over all slices per patient (n=15), rather than unweighted 2D slice averaging (n=131).",
+        "Per-patient 3D voxel pooling (PatientMetricAccumulator): sums TP, pred, and GT voxels across all ED slices per patient (n=15), computes 3D Dice per class, macro-averages RV/MYO/LV (excl. BG), and takes mean ± SD (ddof=1). Contrast with Slice 2D unweighted mean across 131 nested slices (0.8297).",
     },
     {
       id: "baseline-iou",
       label: "Baseline IoU",
       value: verifiedIou,
-      unit: "Jaccard Index (FG)",
+      unit:
+        checkpointVerified && cleanIouStats?.std != null
+          ? `± ${cleanIouStats.std.toFixed(4)} SD across ${cleanIouStats.n_patients} patients`
+          : "Macro FG Jaccard (RV, MYO, LV)",
       aggregationLabel: patientPooled
-        ? `Patient-level 3D Pooled (n=${patientPooled.sample_count})`
-        : "Patient-level 3D Pooled",
+        ? `Per-patient 3D pooled-voxel FG (n=${patientPooled.sample_count})`
+        : "Per-patient 3D pooled-voxel FG",
       context: sliceLevel
-        ? `Slice-level avg (n=${sliceLevel.sample_count}): ${formatScore(sliceLevel.mean_iou_foreground, 4)}`
+        ? `Slice 2D unweighted mean (n=${sliceLevel.sample_count}): ${formatScore(sliceLevel.mean_iou_foreground, 4)}`
         : "Clean held-out test cohort",
       tooltip:
-        "Macro-averaged Intersection-over-Union across RV, MYO, and LV computed from per-patient 3D pooled voxel counts.",
+        "Uses the exact same per-patient 3D voxel pooling as Dice: pooled intersection / union per class, macro-averaged across RV, MYO, and LV, reported as cohort mean ± SD (ddof=1) across n=15 patients (Jaccard Index).",
     },
     {
       id: "test-patients",
@@ -95,13 +109,15 @@ export function BaselineMetricCards({ overview }: BaselineMetricCardsProps) {
       label: "Test Slices",
       value: formatInteger(overview.dataset.test_slice_count),
       unit: `${overview.dataset.evaluated_phase} 2D slices`,
-      aggregationLabel: "2D Short-Axis ED Slices",
+      aggregationLabel: "2D Slices (Nested in 15 Patients)",
       context:
         overview.dataset.test_foreground_slice_count != null
-          ? `${overview.dataset.test_foreground_slice_count} foreground / ${overview.dataset.test_slice_count} total`
+          ? `${overview.dataset.test_foreground_slice_count} ≥1 GT fg px · ${
+              overview.dataset.test_slice_count - overview.dataset.test_foreground_slice_count
+            } BG-only (all ${overview.dataset.test_slice_count} eval)`
           : "Extracted from frame01 volumes",
       tooltip:
-        "Total End-Diastolic 2D short-axis cine MRI slices across the 15 held-out test patients from acdc_slice_manifest.json.",
+        "All 131 End-Diastolic 2D slices across 15 test patients are evaluated. Per acdc_slice_manifest.json, 130 slices contain ≥1 GT foreground pixel (RV/MYO/LV) and 1 slice (patient001 slice 0) is background-only (has_foreground=false). These 131 slices are not 131 independent patients.",
     },
     {
       id: "model-parameters",
@@ -116,17 +132,33 @@ export function BaselineMetricCards({ overview }: BaselineMetricCardsProps) {
   ];
 
   return (
-    <section aria-labelledby="baseline-metrics-heading">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="baseline-metrics-heading" className="text-[18px] font-semibold text-ink">
-          Verified Clean-Test Baseline
-        </h2>
-        <span className="text-xs text-ink-secondary">
-          Patient-level 3D pooling reported separately from 2D slice averages
-        </span>
+    <section id="baseline-performance" aria-labelledby="baseline-metrics-heading" className="scroll-mt-20">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="baseline-metrics-heading" className="text-[18px] font-semibold text-ink">
+            Verified Clean-Test Baseline
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-secondary">
+            Per-patient 3D pooled-voxel macro FG (mean ± SD, n=15) reported separately from unweighted 2D slice averages (n=131 nested slices)
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowMethodNotes((prev) => !prev)}
+          aria-expanded={showMethodNotes}
+          className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-accent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {showMethodNotes ? (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+          <span>Metric Definitions</span>
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {cards.map((card) => (
           <article
             key={card.id}
@@ -143,7 +175,7 @@ export function BaselineMetricCards({ overview }: BaselineMetricCardsProps) {
               <div className="mt-0.5 text-xs text-ink-secondary">{card.unit}</div>
             </div>
 
-            <div className="mt-4 border-t border-border-subtle pt-3">
+            <div className="mt-3.5 border-t border-border-subtle pt-2.5">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-accent">
                 {card.aggregationLabel}
               </div>
@@ -152,6 +184,46 @@ export function BaselineMetricCards({ overview }: BaselineMetricCardsProps) {
           </article>
         ))}
       </div>
+
+      {showMethodNotes && (
+        <div className="mt-3 rounded-card border border-border-subtle bg-surface p-4 text-xs leading-relaxed text-ink-secondary">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div>
+              <div className="font-semibold text-ink">Patient-Level 3D Pooling (n=15)</div>
+              <p className="mt-1">
+                Sums voxel TP, predicted, and GT counts across each patient&apos;s ED stack, computes 3D Dice/IoU per class, macro-averages RV, MYO, and LV, then takes mean ± SD (ddof=1) across 15 patients.
+                {checkpointVerified && cleanDiceStats && (
+                  <span className="block font-mono text-[11px] text-ink">
+                    Dice 95% CI: {formatConfidenceInterval(cleanDiceStats.ci_95_lower, cleanDiceStats.ci_95_upper, 4)}
+                  </span>
+                )}
+              </p>
+            </div>
+            <div>
+              <div className="font-semibold text-ink">Slice-Level 2D Average (n=131)</div>
+              <p className="mt-1">
+                Computes foreground macro Dice/IoU (RV, MYO, LV; background excluded) per 2D slice independently (1.0 when both GT &amp; pred lack a class, 0.0 when only one does), then averages across all 131 nested slices without patient grouping. No slice-level SD/CI is stored in canonical artifacts.
+              </p>
+            </div>
+            <div>
+              <div className="font-semibold text-ink">Per-Class Clean Means (Patient 3D / Slice 2D)</div>
+              <p className="mt-1 font-mono text-[11px] text-ink">
+                {patientPooled && sliceLevel ? (
+                  <>
+                    RV: {formatScore(patientPooled.dice_per_class.rv, 4)} / {formatScore(sliceLevel.dice_per_class.rv, 4)}
+                    <br />
+                    MYO: {formatScore(patientPooled.dice_per_class.myo, 4)} / {formatScore(sliceLevel.dice_per_class.myo, 4)}
+                    <br />
+                    LV: {formatScore(patientPooled.dice_per_class.lv, 4)} / {formatScore(sliceLevel.dice_per_class.lv, 4)}
+                  </>
+                ) : (
+                  "Unavailable until overview metadata loads."
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

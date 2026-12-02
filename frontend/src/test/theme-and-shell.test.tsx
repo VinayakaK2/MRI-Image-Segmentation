@@ -9,7 +9,14 @@ import { ApiClientError } from "@/services/api/client";
 import * as experimentsApi from "@/services/api/experiments";
 import * as healthApi from "@/services/api/health";
 import * as overviewApi from "@/services/api/overview";
-import { MOCK_EXPERIMENTS_OK, MOCK_HEALTH_OK, MOCK_OVERVIEW_OK } from "@/test/fixtures";
+import * as patientsApi from "@/services/api/patients";
+import {
+  MOCK_EXPERIMENTS_OK,
+  MOCK_HEALTH_OK,
+  MOCK_OVERVIEW_OK,
+  MOCK_PATIENTS_OK,
+  MOCK_SLICE_PREVIEW_OK,
+} from "@/test/fixtures";
 import { ThemeProvider } from "@/theme/theme-context";
 
 function renderAppAt(initialPath: string) {
@@ -34,6 +41,8 @@ describe("Application shell, navigation, theme persistence, and backend status",
     vi.spyOn(healthApi, "getHealth").mockResolvedValue(MOCK_HEALTH_OK);
     vi.spyOn(overviewApi, "getOverview").mockResolvedValue(MOCK_OVERVIEW_OK);
     vi.spyOn(experimentsApi, "getExperiments").mockResolvedValue(MOCK_EXPERIMENTS_OK);
+    vi.spyOn(patientsApi, "getTestPatients").mockResolvedValue(MOCK_PATIENTS_OK);
+    vi.spyOn(patientsApi, "getSlicePreview").mockResolvedValue(MOCK_SLICE_PREVIEW_OK);
   });
 
   it("navigates across sidebar links, preserves active state, and shows honest planned routes", async () => {
@@ -46,9 +55,15 @@ describe("Application shell, navigation, theme persistence, and backend status",
     const overviewLink = within(nav).getByRole("link", { name: /Overview/i });
     expect(overviewLink).toHaveAttribute("aria-current", "page");
 
-    // Navigate to unimplemented route (/segmentation) and verify honest state
+    // Navigate to implemented Segmentation Workspace
     await user.click(within(nav).getByRole("link", { name: /Segmentation/i }));
-    expect(await screen.findByRole("heading", { name: "Segmentation" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "MRI Segmentation Workspace" })
+    ).toBeInTheDocument();
+
+    // Navigate to unimplemented route (/robustness) and verify honest state
+    await user.click(within(nav).getByRole("link", { name: /Robustness/i }));
+    expect(await screen.findByRole("heading", { name: "Robustness" })).toBeInTheDocument();
     expect(screen.getByText("Not Yet Implemented")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Return to Research Overview/i })).toBeInTheDocument();
   });
@@ -97,7 +112,8 @@ describe("Application shell, navigation, theme persistence, and backend status",
     }
   });
 
-  it("displays explicit Initializing, Connected, Disconnected, and Error backend states", () => {
+  it("displays explicit Initializing, Connected, Disconnected, and Error backend states with unambiguous API version", async () => {
+    const user = userEvent.setup();
     const noop = () => {};
 
     const { rerender } = render(
@@ -123,6 +139,9 @@ describe("Application shell, navigation, theme persistence, and backend status",
       />
     );
     expect(screen.getByText("Connected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Backend status: Connected/i }));
+    expect(screen.getByText("Research API v0.1.0 · PyTorch 2.15.0+cpu · CPU")).toBeInTheDocument();
+    expect(screen.queryByText(/FastAPI 0\.1\.0/i)).not.toBeInTheDocument();
 
     rerender(
       <BackendStatusIndicator

@@ -22,6 +22,7 @@ from api.config import (
     RESEARCH_BATCH_SEED_STRIDE,
     VALID_MASK_LABELS,
 )
+from api.schemas.common import TensorIntensityStats
 from api.schemas.inference import (
     AppliedCorruptionInfo,
     AppliedMitigationInfo,
@@ -30,6 +31,7 @@ from api.schemas.inference import (
     ImagePreviewPayload,
     InferenceMetadata,
     OverlayPayload,
+    PreprocessingStageArtifact,
     SegmentationMetrics,
     SegmentRequest,
     SegmentResponse,
@@ -38,6 +40,7 @@ from api.services.model_service import ModelService
 from api.services.patient_service import PatientService
 from api.utils.image_encoder import (
     compute_mask_pixel_counts,
+    compute_tensor_intensity_stats,
     encode_categorical_mask_png_base64,
     encode_mri_preview_png_base64,
     encode_rgba_overlay_png_base64,
@@ -55,7 +58,7 @@ from src.data.slice_extractor import SLICE_DEPTH_AXIS, load_raw_2d_slice_pair
 from src.evaluation.metrics import compute_multiclass_metrics_numpy
 from src.postprocessing.morphology import postprocess_cardiac_segmentation
 from src.preprocessing.geometry import pad_or_crop_to_target
-from src.preprocessing.normalization import normalize_mri_slice
+from src.preprocessing.normalization import clip_intensities_by_percentiles, normalize_mri_slice
 from src.preprocessing.restoration import apply_clahe, apply_median_denoising
 
 
@@ -123,6 +126,14 @@ class InferenceService:
         clip_percentiles = tuple(float(v) for v in preproc_base.get("clip_percentiles", [0.5, 99.5]))
 
         std_img, std_mask = self._standardize_geometry(raw_img, raw_mask, target_size)
+
+        # Capture sanitized/percentile-clipped intermediate before z-score normalization without altering pipeline math
+        sanitized_img = np.nan_to_num(std_img.astype(np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+        clipped_img = clip_intensities_by_percentiles(
+            sanitized_img,
+            lower_percentile=clip_percentiles[0],
+            upper_percentile=clip_percentiles[1],
+        )
         norm_img = normalize_mri_slice(
             image=std_img,
             method=norm_method,
@@ -144,45 +155,72 @@ class InferenceService:
         # Step 4: Optional preprocessing restoration (CLAHE or Median)
         model_input_tensor = self._apply_optional_restoration(corrupt_tensor, mitigation_cfg)
 
-        # Step 5: Synchronous U-Net forward pass + argmax with CUDA-aware timing
-        pred_model_space, duration_ms = self._run_model_forward(
+        # Step 5: Synchronous U-Net forward pass + argmax with CUDA-aware timing (raw prediction before post-processing)
+        raw_pred_model_space, duration_ms = self._run_model_forward(
             model=session.model,
             model_input=model_input_tensor,
             device=session.device,
         )
 
-        # Step 6: Optional morphological post-processing
-        if mitigation_cfg["morphology"]:
+        # Step 6: Optional morphological post-processing (keep raw and post-processed masks distinct)
+        postprocessing_applied = bool(mitigation_cfg["morphology"])
+        if postprocessing_applied:
             pred_model_space = postprocess_cardiac_segmentation(
-                pred_model_space,
+                raw_pred_model_space,
                 enable_lcc=True,
                 enable_hole_filling=True,
                 min_component_sizes=dict(LOCKED_MORPHOLOGY_MIN_SIZES),
                 max_myo_hole_size=LOCKED_MORPHOLOGY_MAX_MYO_HOLE_SIZE,
             ).astype(np.uint8)
+        else:
+            pred_model_space = raw_pred_model_space
 
         # Step 7: Ground-truth metrics (strictly on standardized model-space when GT exists)
         metrics_payload: Optional[SegmentationMetrics] = None
+        raw_metrics_payload: Optional[SegmentationMetrics] = None
         gt_mask_payload: Optional[CategoricalMaskPayload] = None
         gt_overlay_payload: Optional[OverlayPayload] = None
 
         if gt_available and std_mask is not None:
             std_mask_u8 = std_mask.astype(np.uint8)
-            metrics_payload = self._build_metrics(
-                pred_mask=pred_model_space,
+            raw_metrics_payload = self._build_metrics(
+                pred_mask=raw_pred_model_space,
                 gt_mask=std_mask_u8,
                 patient_id=str(slice_rec["patient_id"]),
                 slice_idx=int(slice_rec["slice_idx"]),
+            )
+            metrics_payload = (
+                self._build_metrics(
+                    pred_mask=pred_model_space,
+                    gt_mask=std_mask_u8,
+                    patient_id=str(slice_rec["patient_id"]),
+                    slice_idx=int(slice_rec["slice_idx"]),
+                )
+                if postprocessing_applied
+                else raw_metrics_payload
             )
             gt_mask_payload = self._build_mask_payload(std_mask_u8, space="model_space")
             gt_overlay_payload = self._build_overlay_payload(std_mask_u8, space="model_space")
 
         # Step 8: Display-space restoration and serialization
-        display_mask, geom_transform = restore_mask_to_display_space(
-            model_mask=pred_model_space,
+        raw_display_mask, _ = restore_mask_to_display_space(
+            model_mask=raw_pred_model_space,
             original_shape=(raw_img.shape[0], raw_img.shape[1]),
             target_size=(target_size[0], target_size[1]),
         )
+        if postprocessing_applied:
+            display_mask, geom_transform = restore_mask_to_display_space(
+                model_mask=pred_model_space,
+                original_shape=(raw_img.shape[0], raw_img.shape[1]),
+                target_size=(target_size[0], target_size[1]),
+            )
+        else:
+            display_mask = raw_display_mask
+            _, geom_transform = restore_mask_to_display_space(
+                model_mask=pred_model_space,
+                original_shape=(raw_img.shape[0], raw_img.shape[1]),
+                target_size=(target_size[0], target_size[1]),
+            )
 
         spacing = [float(x) for x in slice_rec["voxel_spacing"]] if slice_rec.get("voxel_spacing") else None
         orientation_note = (
@@ -210,7 +248,20 @@ class InferenceService:
             orientation_note=orientation_note,
         )
 
+        corrupt_np = corrupt_tensor.detach().cpu().numpy()[0, 0]
         model_input_np = model_input_tensor.detach().cpu().numpy()[0, 0]
+        preprocessing_stages = self._build_preprocessing_stages(
+            raw_img=raw_img,
+            std_img=std_img,
+            clipped_img=clipped_img,
+            norm_img=norm_img,
+            corrupt_np=corrupt_np,
+            model_input_np=model_input_np,
+            clip_percentiles=clip_percentiles,
+            geom_transform=geom_transform,
+            corruption_cfg=corruption_cfg,
+            mitigation_cfg=mitigation_cfg,
+        )
         metadata = InferenceMetadata(
             patient_id=str(slice_rec["patient_id"]),
             slice_index=int(slice_rec["slice_idx"]),
@@ -232,6 +283,19 @@ class InferenceService:
             execution_order=list(EXECUTION_ORDER),
         )
 
+        raw_ms_payload = self._build_mask_payload(raw_pred_model_space, space="model_space")
+        raw_ds_payload = self._build_mask_payload(raw_display_mask, space="display_space")
+        final_ms_payload = (
+            self._build_mask_payload(pred_model_space, space="model_space")
+            if postprocessing_applied
+            else raw_ms_payload
+        )
+        final_ds_payload = (
+            self._build_mask_payload(display_mask, space="display_space")
+            if postprocessing_applied
+            else raw_ds_payload
+        )
+
         return SegmentResponse(
             metadata=metadata,
             geometry=geometry,
@@ -249,14 +313,20 @@ class InferenceService:
                 format="png",
                 png_base64=encode_mri_preview_png_base64(raw_img),
             ),
-            model_space_mask=self._build_mask_payload(pred_model_space, space="model_space"),
-            display_space_mask=self._build_mask_payload(display_mask, space="display_space"),
+            preprocessing_stages=preprocessing_stages,
+            raw_model_space_mask=raw_ms_payload,
+            raw_display_space_mask=raw_ds_payload,
+            model_space_mask=final_ms_payload,
+            display_space_mask=final_ds_payload,
             model_space_overlay=self._build_overlay_payload(pred_model_space, space="model_space"),
             display_space_overlay=self._build_overlay_payload(display_mask, space="display_space"),
+            postprocessing_applied=postprocessing_applied,
             ground_truth_available=gt_available,
             ground_truth_model_space_mask=gt_mask_payload,
             ground_truth_model_space_overlay=gt_overlay_payload,
+            raw_metrics=raw_metrics_payload,
             metrics=metrics_payload,
+            logits_available=False,
         )
 
     @staticmethod
@@ -433,3 +503,130 @@ class InferenceService:
             png_base64=encode_rgba_overlay_png_base64(mask),
             color_legend=OVERLAY_COLOR_LEGEND,
         )
+
+    @staticmethod
+    def _make_stage_artifact(
+        stage_id: str,
+        title: str,
+        description: str,
+        array_2d: np.ndarray,
+        space: str,
+        tensor_shape: List[int],
+        display_mapping_note: str,
+    ) -> PreprocessingStageArtifact:
+        """Creates a verified preprocessing stage artifact with real float32 stats and display preview."""
+        arr = np.asarray(array_2d, dtype=np.float32)
+        return PreprocessingStageArtifact(
+            stage_id=stage_id,
+            title=title,
+            description=description,
+            space=space,
+            height=int(arr.shape[0]),
+            width=int(arr.shape[1]),
+            dtype=str(arr.dtype),
+            tensor_shape=tensor_shape,
+            stats=TensorIntensityStats(**compute_tensor_intensity_stats(arr)),
+            preview_png_base64=encode_mri_preview_png_base64(arr),
+            display_mapping_note=display_mapping_note,
+            from_backend=True,
+        )
+
+    @classmethod
+    def _build_preprocessing_stages(
+        cls,
+        raw_img: np.ndarray,
+        std_img: np.ndarray,
+        clipped_img: np.ndarray,
+        norm_img: np.ndarray,
+        corrupt_np: np.ndarray,
+        model_input_np: np.ndarray,
+        clip_percentiles: Tuple[float, float],
+        geom_transform: Dict[str, Any],
+        corruption_cfg: Dict[str, Any],
+        mitigation_cfg: Dict[str, Any],
+    ) -> List[PreprocessingStageArtifact]:
+        """Captures each executed research preprocessing stage with exact float32 distribution telemetry."""
+        geom_action = (
+            "symmetric zero-padding" if geom_transform["was_padded"] and not geom_transform["was_cropped"]
+            else "verified center crop" if geom_transform["was_cropped"] and not geom_transform["was_padded"]
+            else "center crop and padding" if geom_transform["was_padded"] and geom_transform["was_cropped"]
+            else "already 256×256 (identity)"
+        )
+        unit_display_note = (
+            "Display-only to_unit_interval() [min, max] → [0, 255] PNG mapping; "
+            "actual pipeline array values shown in stats are untouched."
+        )
+        stages: List[PreprocessingStageArtifact] = [
+            cls._make_stage_artifact(
+                stage_id="original_mri",
+                title="1. Original MRI Slice",
+                description="Raw 2D ED short-axis slice loaded directly from NIfTI frame01 without resampling.",
+                array_2d=raw_img,
+                space="display_space",
+                tensor_shape=[int(raw_img.shape[0]), int(raw_img.shape[1])],
+                display_mapping_note=unit_display_note,
+            ),
+            cls._make_stage_artifact(
+                stage_id="geometry_standardized",
+                title="2. Geometry Standardized (256×256)",
+                description=f"Standardized via pad_or_crop_to_target ({geom_action}) prior to normalization; no interpolation resizing.",
+                array_2d=std_img,
+                space="model_space",
+                tensor_shape=[int(std_img.shape[0]), int(std_img.shape[1])],
+                display_mapping_note=unit_display_note,
+            ),
+            cls._make_stage_artifact(
+                stage_id="clipped_0_5_99_5",
+                title="3. Non-Finite Sanitized & Percentile Clipped",
+                description=f"NaN/Inf replaced with 0.0 and intensities clipped to [{clip_percentiles[0]}%, {clip_percentiles[1]}%] percentile bounds.",
+                array_2d=clipped_img,
+                space="model_space",
+                tensor_shape=[int(clipped_img.shape[0]), int(clipped_img.shape[1])],
+                display_mapping_note=unit_display_note,
+            ),
+            cls._make_stage_artifact(
+                stage_id="zscore_normalized",
+                title="4. Per-Slice Z-Score Model Tensor",
+                description="Standardized to zero mean and unit variance ((x - μ) / (σ + 1e-8)) and cast to float32 tensor (1, 1, 256, 256).",
+                array_2d=norm_img,
+                space="model_space",
+                tensor_shape=[1, 1, int(norm_img.shape[0]), int(norm_img.shape[1])],
+                display_mapping_note=(
+                    "Tensor contains negative and positive z-score values; rescaled strictly for 8-bit PNG display without modifying model input."
+                ),
+            ),
+        ]
+
+        if corruption_cfg["family"] != "clean":
+            stages.append(
+                cls._make_stage_artifact(
+                    stage_id="corrupted_input",
+                    title=f"5. Controlled Corruption ({corruption_cfg['family']} · {corruption_cfg['severity']})",
+                    description=(
+                        f"Applied {corruption_cfg['family']} ({corruption_cfg['parameter_value']} {corruption_cfg['units']}) "
+                        "directly in normalized tensor space."
+                    ),
+                    array_2d=corrupt_np,
+                    space="model_space",
+                    tensor_shape=[1, 1, int(corrupt_np.shape[0]), int(corrupt_np.shape[1])],
+                    display_mapping_note=unit_display_note,
+                )
+            )
+
+        preproc_mode = str(mitigation_cfg.get("preprocessing_mode", "none"))
+        if preproc_mode != "none":
+            step_num = len(stages) + 1
+            mode_title = "CLAHE (clip=0.01, 16×16, re-zscore)" if preproc_mode == "clahe" else "Median Denoising (3×3)"
+            stages.append(
+                cls._make_stage_artifact(
+                    stage_id="restored_model_input",
+                    title=f"{step_num}. Restoration Filter ({mode_title})",
+                    description="Validation-locked Phase 5 preprocessing intervention producing the final float32 tensor fed into LightweightUNet2D.",
+                    array_2d=model_input_np,
+                    space="model_space",
+                    tensor_shape=[1, 1, int(model_input_np.shape[0]), int(model_input_np.shape[1])],
+                    display_mapping_note=unit_display_note,
+                )
+            )
+
+        return stages

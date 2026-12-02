@@ -63,3 +63,28 @@ def test_patients_rejects_train_val_and_unknown_patients(client: TestClient) -> 
     trav_resp = client.get("/api/v1/patients", params={"patient_id": "../patient001"})
     assert trav_resp.status_code == 400
     assert trav_resp.json()["error"]["code"] == "INVALID_PATIENT_ID"
+
+
+def test_patients_slice_preview_returns_verified_source_slice(client: TestClient) -> None:
+    """Verifies optional slice_index returns authentic raw slice preview, intensity stats, and GT mask."""
+    resp = client.get("/api/v1/patients", params={"patient_id": "patient001", "slice_index": 4})
+    assert resp.status_code == 200
+    data = resp.json()
+    preview = data["selected_slice_preview"]
+    assert preview is not None
+    assert preview["patient_id"] == "patient001"
+    assert preview["slice_index"] == 4
+    assert preview["height"] == 216
+    assert preview["width"] == 256
+    assert preview["dtype"] == "float32"
+    assert preview["intensity_stats"]["non_finite_count"] == 0
+    assert preview["intensity_stats"]["max"] > preview["intensity_stats"]["min"]
+    assert len(preview["original_png_base64"]) > 100
+    assert preview["ground_truth_available"] is True
+    assert preview["ground_truth_display_space_mask"]["height"] == 216
+    assert preview["ground_truth_display_space_mask"]["width"] == 256
+
+    # Reject slice_index without patient_id
+    bad_resp = client.get("/api/v1/patients", params={"slice_index": 4})
+    assert bad_resp.status_code == 422
+    assert bad_resp.json()["error"]["code"] == "MISSING_PATIENT_ID"

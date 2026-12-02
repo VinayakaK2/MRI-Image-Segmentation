@@ -3,6 +3,8 @@
 from typing import Dict, List, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.schemas.common import TensorIntensityStats
+
 
 class CorruptionSpec(BaseModel):
     """Controlled image-quality degradation configuration."""
@@ -167,6 +169,25 @@ class InferenceMetadata(BaseModel):
     execution_order: List[str]
 
 
+class PreprocessingStageArtifact(BaseModel):
+    """Real intermediate stage captured sequentially inside the inference pipeline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stage_id: str
+    title: str
+    description: str
+    space: str
+    height: int
+    width: int
+    dtype: str
+    tensor_shape: List[int]
+    stats: TensorIntensityStats
+    preview_png_base64: str
+    display_mapping_note: str
+    from_backend: bool = True
+
+
 class SegmentResponse(BaseModel):
     """Complete synchronous segmentation and stress-test response."""
 
@@ -176,11 +197,17 @@ class SegmentResponse(BaseModel):
     geometry: GeometryMetadata
     input_preview_model_space: ImagePreviewPayload
     input_preview_display_space: ImagePreviewPayload
+    preprocessing_stages: List[PreprocessingStageArtifact] = []
+    raw_model_space_mask: CategoricalMaskPayload
+    raw_display_space_mask: CategoricalMaskPayload
     model_space_mask: CategoricalMaskPayload
     display_space_mask: CategoricalMaskPayload
     model_space_overlay: OverlayPayload
     display_space_overlay: OverlayPayload
+    postprocessing_applied: bool = False
     ground_truth_available: bool
     ground_truth_model_space_mask: Optional[CategoricalMaskPayload] = None
     ground_truth_model_space_overlay: Optional[OverlayPayload] = None
+    raw_metrics: Optional[SegmentationMetrics] = None
     metrics: Optional[SegmentationMetrics] = None
+    logits_available: bool = False

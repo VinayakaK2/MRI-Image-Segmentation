@@ -52,3 +52,17 @@ class HealthResponse(BaseModel):
     cuda_device_count: int
     research_artifacts_available: bool
     artifacts: List[ArtifactStatus]
+
+
+class TensorIntensityStats(BaseModel):
+    """Summary intensity statistics measured directly from a real 2D slice or float32 tensor."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    min: float
+    max: float
+    mean: float
+    std: float
+    p0_5: Optional[float] = None
+    p99_5: Optional[float] = None
+    non_finite_count: int

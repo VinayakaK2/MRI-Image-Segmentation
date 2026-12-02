@@ -15,6 +15,14 @@ def get_patients(
         default=None,
         description="Optional test-cohort patient identifier (e.g. 'patient001').",
     ),
+    slice_index: Optional[int] = Query(
+        default=None,
+        ge=0,
+        description="Optional ED slice index (requires patient_id) to include the original MRI preview.",
+    ),
 ) -> PatientsResponse:
-    """Returns the 15-patient held-out test cohort and available ED slices from acdc_slice_manifest.json."""
-    return request.app.state.patient_service.list_test_patients(patient_id=patient_id)
+    """Returns the 15-patient held-out test cohort, slices, and optional source slice preview."""
+    return request.app.state.patient_service.list_test_patients(
+        patient_id=patient_id,
+        slice_index=slice_index,
+    )

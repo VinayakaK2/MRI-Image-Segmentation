@@ -33,8 +33,8 @@ export const WORKSPACE_NAV_ITEMS: NavItemConfig[] = [
     label: "Segmentation",
     path: "/segmentation",
     icon: Activity,
-    implemented: false,
-    description: "Interactive 2D slice inference and mask overlay studio (planned next phase).",
+    implemented: true,
+    description: "Interactive 2D ED slice inference, preprocessing inspection, and synchronized mask viewer.",
   },
   {
     id: "robustness",

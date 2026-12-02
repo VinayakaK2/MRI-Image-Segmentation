@@ -31,7 +31,7 @@ describe("OverviewPage data integration, aggregation clarity, and error states",
     vi.restoreAllMocks();
   });
 
-  it("renders backend-verified metrics, separated aggregation levels, Phase 4/5 findings, and invariant class colors", async () => {
+  it("renders backend-verified metrics, separated aggregation levels, Phase 4/5 findings, and expandable statistics", async () => {
     const user = userEvent.setup();
     vi.spyOn(healthApi, "getHealth").mockResolvedValue(MOCK_HEALTH_OK);
     vi.spyOn(overviewApi, "getOverview").mockResolvedValue(MOCK_OVERVIEW_OK);
@@ -39,26 +39,56 @@ describe("OverviewPage data integration, aggregation clarity, and error states",
 
     renderOverview();
 
-    // Baseline metrics from backend
+    // Baseline metrics + verified 130/131 definition from backend
     expect(await screen.findByText("0.8958")).toBeInTheDocument();
     expect(screen.getByText("0.8161")).toBeInTheDocument();
+    expect(screen.getByText("± 0.0372 SD across 15 patients")).toBeInTheDocument();
+    expect(screen.getByText("± 0.0577 SD across 15 patients")).toBeInTheDocument();
     expect(screen.getByText("15")).toBeInTheDocument();
     expect(screen.getByText("131")).toBeInTheDocument();
+    expect(screen.getByText(/130 ≥1 GT fg px · 1 BG-only \(all 131 eval\)/i)).toBeInTheDocument();
     expect(screen.getAllByText("1,963,860").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText(/Patient-level 3D Pooled \(n=15\)/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Per-patient 3D pooled-voxel FG \(n=15\)/i).length).toBeGreaterThanOrEqual(2);
 
-    // Phase 4 robustness & Phase 5 mitigation sections
+    // Collapsible metric definitions panel
+    await user.click(screen.getByRole("button", { name: /Metric Definitions/i }));
+    expect(screen.getByText(/Patient-Level 3D Pooling \(n=15\)/i)).toBeInTheDocument();
+
+    // In-page section navigation links
+    const sectionNav = screen.getByRole("navigation", { name: "Overview section navigation" });
+    expect(sectionNav).toBeInTheDocument();
+    expect(sectionNav).toHaveTextContent("Baseline Performance");
+    expect(sectionNav).toHaveTextContent("Research Experiment Overview");
+
+    // Phase 4 directional findings & Phase 5 mitigation sections
     expect(screen.getByText("Gaussian Blur")).toBeInTheDocument();
+    expect(screen.getAllByText("Significant degradation after Holm correction").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Family 1 (Post-Proc, m=10)")).toBeInTheDocument();
     expect(screen.getByText(/Forensic Attribution Note \(CLAHE Normalization Invariance\)/i)).toBeInTheDocument();
 
-    // Switch chart aggregation level cleanly
-    await user.click(screen.getByRole("button", { name: "Slice 2D (n=131)" }));
-    expect(screen.getByText(/Slice-level 2D arithmetic mean \(n=131\)/i)).toBeInTheDocument();
+    // Chart zero-based axis + Patient 3D error bar toggle vs Slice 2D omitted error bars
+    expect(screen.getByText(/Y-axis: 0\.00–1\.00 \(zero-based\)/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "95% CI" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "± 1 SD" })).toBeInTheDocument();
 
-    // Switch Experiment Overview table to Phase 5 hypotheses
+    await user.click(screen.getByRole("button", { name: "Slice 2D (n=131)" }));
+    expect(
+      screen.getByText(/Slice-level 2D unweighted mean \(n=131 nested slices\) · Error bars omitted/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "95% CI" })).not.toBeInTheDocument();
+
+    // Expand Phase 4 row to inspect raw p-value & Wilcoxon sensitivity
+    await user.click(
+      screen.getByRole("button", { name: /Inspect statistics for Gaussian Blur \(Sev, sigma=2\.50\)/i })
+    );
+    expect(screen.getByText(/Sensitivity \(Wilcoxon\):/i)).toBeInTheDocument();
+
+    // Switch Experiment Overview table to Phase 5 hypotheses and inspect directional confounded status
     await user.click(screen.getByRole("tab", { name: /Phase 5 · Hypotheses/i }));
     expect(screen.getAllByText("contrast_reduction_severe").length).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getAllByText("Significant score gain after Holm (attribution-confounded)").length
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("displays 'Not verified' when canonical checkpoint integrity fails instead of hardcoded fallback", async () => {

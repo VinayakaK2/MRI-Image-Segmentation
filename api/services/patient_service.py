@@ -4,10 +4,26 @@ from collections import defaultdict
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+import nibabel as nib
+import numpy as np
 
-from api.config import ResearchPaths, build_research_paths
-from api.schemas.patient import PatientsResponse, SliceMetadataItem, TestPatientItem
+from api.config import ResearchPaths, VALID_MASK_LABELS, build_research_paths
+from api.schemas.common import TensorIntensityStats
+from api.schemas.inference import CategoricalMaskPayload
+from api.schemas.patient import (
+    PatientsResponse,
+    SelectedSlicePreview,
+    SliceMetadataItem,
+    TestPatientItem,
+)
+from api.utils.image_encoder import (
+    compute_mask_pixel_counts,
+    compute_tensor_intensity_stats,
+    encode_categorical_mask_png_base64,
+    encode_mri_preview_png_base64,
+)
 from api.utils.validation import ApiError, resolve_safe_path_within, validate_patient_id_format
+from src.data.slice_extractor import SLICE_DEPTH_AXIS, load_raw_2d_slice_pair
 from src.utils.config_parser import load_yaml_config, resolve_dataset_raw_dir
 
 
@@ -80,8 +96,19 @@ class PatientService:
         except ApiError:
             return False
 
-    def list_test_patients(self, patient_id: Optional[str] = None) -> PatientsResponse:
-        """Returns all 15 held-out test patients or a single verified test patient."""
+    def list_test_patients(
+        self,
+        patient_id: Optional[str] = None,
+        slice_index: Optional[int] = None,
+    ) -> PatientsResponse:
+        """Returns all 15 held-out test patients, or one patient plus optional source slice preview."""
+        if slice_index is not None and patient_id is None:
+            raise ApiError(
+                status_code=422,
+                code="MISSING_PATIENT_ID",
+                message="Query parameter 'patient_id' is required when requesting 'slice_index'.",
+            )
+
         test_records = self._load_test_slice_records()
 
         grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -144,12 +171,81 @@ class PatientService:
             )
             total_slices += len(slice_items)
 
+        selected_preview: Optional[SelectedSlicePreview] = None
+        if slice_index is not None and patient_id is not None:
+            selected_preview = self._build_selected_slice_preview(patient_id, slice_index)
+
         return PatientsResponse(
             split="test",
             phase="ED",
             patient_count=len(patient_items),
             total_slices=total_slices,
             patients=patient_items,
+            selected_slice_preview=selected_preview,
+        )
+
+    def _build_selected_slice_preview(self, patient_id: str, slice_index: int) -> SelectedSlicePreview:
+        """Loads the verified raw 2D ED MRI slice and optional GT mask for pre-inference inspection."""
+        rec, _, raw_dir = self.get_test_slice_context(patient_id=patient_id, slice_index=slice_index)
+        img_path = resolve_safe_path_within(raw_dir, str(rec["image_rel_path"]))
+        if not img_path.is_file():
+            raise ApiError(
+                status_code=503,
+                code="IMAGE_FILE_MISSING",
+                message=f"MRI volume for patient '{rec['patient_id']}' is unavailable.",
+            )
+
+        mask_rel = str(rec.get("mask_rel_path", ""))
+        mask_path: Optional[Path] = resolve_safe_path_within(raw_dir, mask_rel) if mask_rel else None
+        gt_available = mask_path is not None and mask_path.is_file()
+
+        if gt_available and mask_path is not None:
+            raw_img, raw_mask = load_raw_2d_slice_pair(img_path, mask_path, int(rec["slice_idx"]))
+        else:
+            img_nii = nib.load(str(img_path))
+            img_data = img_nii.get_fdata()
+            total_slices = img_data.shape[SLICE_DEPTH_AXIS]
+            if slice_index < 0 or slice_index >= total_slices:
+                raise ApiError(
+                    status_code=404,
+                    code="SLICE_NOT_FOUND",
+                    message=f"Slice index {slice_index} out of bounds for volume depth {total_slices}.",
+                )
+            raw_img = img_data[:, :, slice_index].astype(np.float32)
+            raw_mask = None
+
+        gt_mask_payload: Optional[CategoricalMaskPayload] = None
+        if gt_available and raw_mask is not None:
+            raw_mask_u8 = raw_mask.astype(np.uint8)
+            gt_mask_payload = CategoricalMaskPayload(
+                space="display_space",
+                height=int(raw_mask_u8.shape[0]),
+                width=int(raw_mask_u8.shape[1]),
+                encoding="base64_png_uint8_labels",
+                data_base64=encode_categorical_mask_png_base64(raw_mask_u8),
+                valid_labels=list(VALID_MASK_LABELS),
+                pixel_counts_per_class=compute_mask_pixel_counts(raw_mask_u8),
+            )
+
+        spacing = [float(x) for x in rec["voxel_spacing"]] if rec.get("voxel_spacing") else None
+        stats_dict = compute_tensor_intensity_stats(raw_img)
+
+        return SelectedSlicePreview(
+            patient_id=str(rec["patient_id"]),
+            slice_index=int(rec["slice_idx"]),
+            ed_frame=int(rec["ed_frame"]),
+            pathology_group=str(rec.get("group", "UNKNOWN")),
+            height=int(raw_img.shape[0]),
+            width=int(raw_img.shape[1]),
+            voxel_spacing=spacing,
+            dtype=str(raw_img.dtype),
+            intensity_stats=TensorIntensityStats(**stats_dict),
+            original_png_base64=encode_mri_preview_png_base64(raw_img),
+            display_mapping_note="Display-only linear scaling from raw float32 [min, max] to [0, 255] via to_unit_interval(). Source intensities remain untouched.",
+            orientation_note="Extracted along NIfTI short-axis depth (axis 2) from ED frame01 without resampling; full 3D affine matrix is omitted.",
+            affine_preserved=False,
+            ground_truth_available=gt_available,
+            ground_truth_display_space_mask=gt_mask_payload,
         )
 
     def get_test_slice_context(self, patient_id: str, slice_index: int) -> Tuple[Dict[str, Any], int, Path]:

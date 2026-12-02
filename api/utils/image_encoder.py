@@ -31,6 +31,24 @@ def compute_mask_pixel_counts(mask: np.ndarray) -> Dict[str, int]:
     return {str(c): int(np.sum(mask == c)) for c in VALID_MASK_LABELS}
 
 
+def compute_tensor_intensity_stats(image_2d: np.ndarray) -> Dict[str, Any]:
+    """Computes real min/max/mean/std/percentiles on a 2D array without mutating input."""
+    arr = np.asarray(image_2d, dtype=np.float32)
+    finite_mask = np.isfinite(arr)
+    non_finite_count = int(arr.size - int(np.sum(finite_mask)))
+    finite_vals = arr[finite_mask] if np.any(finite_mask) else np.zeros((1,), dtype=np.float32)
+    p0_5, p99_5 = np.percentile(finite_vals, [0.5, 99.5])
+    return {
+        "min": float(np.min(finite_vals)),
+        "max": float(np.max(finite_vals)),
+        "mean": float(np.mean(finite_vals)),
+        "std": float(np.std(finite_vals)),
+        "p0_5": float(p0_5),
+        "p99_5": float(p99_5),
+        "non_finite_count": non_finite_count,
+    }
+
+
 def encode_categorical_mask_png_base64(mask: np.ndarray) -> str:
     """Encodes a 2D integer label mask {0, 1, 2, 3} as a lossless 8-bit grayscale PNG base64 string."""
     mask_u8 = validate_categorical_mask(mask)

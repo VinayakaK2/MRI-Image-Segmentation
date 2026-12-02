@@ -281,3 +281,207 @@ export interface ExperimentsResponse {
   phase4: Phase4Payload | null;
   phase5: Phase5Payload | null;
 }
+
+export interface TensorIntensityStats {
+  min: number;
+  max: number;
+  mean: number;
+  std: number;
+  p0_5: number | null;
+  p99_5: number | null;
+  non_finite_count: number;
+}
+
+export interface CategoricalMaskPayload {
+  space: string;
+  height: number;
+  width: number;
+  encoding: string;
+  data_base64: string;
+  valid_labels: number[];
+  pixel_counts_per_class: Record<string, number>;
+}
+
+export interface OverlayPayload {
+  space: string;
+  height: number;
+  width: number;
+  format: string;
+  png_base64: string;
+  color_legend: Record<string, Record<string, unknown>>;
+}
+
+export interface ImagePreviewPayload {
+  space: string;
+  height: number;
+  width: number;
+  format: string;
+  png_base64: string;
+}
+
+export interface SliceMetadataItem {
+  slice_index: number;
+  total_slices: number;
+  raw_slice_shape: number[];
+  voxel_spacing: number[] | null;
+  image_available: boolean;
+  mask_available: boolean;
+  has_foreground: boolean;
+  foreground_labels: number[];
+  pixel_counts: Record<string, number>;
+}
+
+export interface TestPatientItem {
+  patient_id: string;
+  pathology_group: string;
+  ed_frame: number;
+  split: string;
+  slice_count: number;
+  available_slice_indices: number[];
+  raw_slice_shape: number[];
+  voxel_spacing: number[] | null;
+  image_available: boolean;
+  mask_available: boolean;
+  slices: SliceMetadataItem[];
+}
+
+export interface SelectedSlicePreview {
+  patient_id: string;
+  slice_index: number;
+  ed_frame: number;
+  pathology_group: string;
+  height: number;
+  width: number;
+  voxel_spacing: number[] | null;
+  dtype: string;
+  intensity_stats: TensorIntensityStats;
+  original_png_base64: string;
+  display_mapping_note: string;
+  orientation_note: string;
+  affine_preserved: boolean;
+  ground_truth_available: boolean;
+  ground_truth_display_space_mask: CategoricalMaskPayload | null;
+}
+
+export interface PatientsResponse {
+  split: string;
+  phase: string;
+  patient_count: number;
+  total_slices: number;
+  patients: TestPatientItem[];
+  selected_slice_preview: SelectedSlicePreview | null;
+}
+
+export interface CorruptionSpec {
+  type: "clean" | "gaussian_noise" | "gaussian_blur" | "contrast_reduction";
+  severity?: "mild" | "moderate" | "severe" | number;
+  seed?: number;
+}
+
+export interface MitigationSpec {
+  clahe: boolean;
+  median: boolean;
+  morphology: boolean;
+}
+
+export interface SegmentRequest {
+  patient_id: string;
+  slice_index: number;
+  checkpoint_id: string;
+  corruption?: CorruptionSpec;
+  mitigation?: MitigationSpec;
+}
+
+export interface AppliedCorruptionInfo {
+  family: string;
+  severity: string;
+  parameter_value: number;
+  units: string;
+  seed: number | null;
+}
+
+export interface AppliedMitigationInfo {
+  preprocessing_mode: string;
+  clahe: boolean;
+  median: boolean;
+  morphology: boolean;
+  parameters: Record<string, unknown>;
+}
+
+export interface GeometryMetadata {
+  original_height: number;
+  original_width: number;
+  model_height: number;
+  model_width: number;
+  voxel_spacing: number[] | null;
+  pad_widths: Record<string, number>;
+  crop_bounds: Record<string, number> | null;
+  was_padded: boolean;
+  was_cropped: boolean;
+  cropped_regions_unrecoverable: boolean;
+  affine_preserved: boolean;
+  orientation_note: string;
+}
+
+export interface SegmentationMetrics {
+  aggregation_level: string;
+  sample_description: string;
+  evaluation_space: string;
+  dice_per_class: Record<string, number>;
+  iou_per_class: Record<string, number>;
+  mean_dice_foreground: number;
+  mean_iou_foreground: number;
+  mean_dice_all: number;
+  mean_iou_all: number;
+}
+
+export interface PreprocessingStageArtifact {
+  stage_id: string;
+  title: string;
+  description: string;
+  space: string;
+  height: number;
+  width: number;
+  dtype: string;
+  tensor_shape: number[];
+  stats: TensorIntensityStats;
+  preview_png_base64: string;
+  display_mapping_note: string;
+  from_backend: boolean;
+}
+
+export interface InferenceMetadata {
+  patient_id: string;
+  slice_index: number;
+  ed_frame: number;
+  pathology_group: string;
+  checkpoint_id: string;
+  checkpoint_sha256: string;
+  device: string;
+  inference_duration_ms: number;
+  applied_corruption: AppliedCorruptionInfo;
+  applied_mitigation: AppliedMitigationInfo;
+  registered_experiment_arm: string;
+  execution_order: string[];
+}
+
+export interface SegmentResponse {
+  metadata: InferenceMetadata;
+  geometry: GeometryMetadata;
+  input_preview_model_space: ImagePreviewPayload;
+  input_preview_display_space: ImagePreviewPayload;
+  preprocessing_stages: PreprocessingStageArtifact[];
+  raw_model_space_mask: CategoricalMaskPayload;
+  raw_display_space_mask: CategoricalMaskPayload;
+  model_space_mask: CategoricalMaskPayload;
+  display_space_mask: CategoricalMaskPayload;
+  model_space_overlay: OverlayPayload;
+  display_space_overlay: OverlayPayload;
+  postprocessing_applied: boolean;
+  ground_truth_available: boolean;
+  ground_truth_model_space_mask: CategoricalMaskPayload | null;
+  ground_truth_model_space_overlay: OverlayPayload | null;
+  raw_metrics: SegmentationMetrics | null;
+  metrics: SegmentationMetrics | null;
+  logits_available: boolean;
+}

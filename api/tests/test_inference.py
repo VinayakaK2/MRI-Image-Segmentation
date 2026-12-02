@@ -261,4 +261,58 @@ def test_missing_ground_truth_returns_no_fake_metrics(tmp_path: Path, monkeypatc
         assert body["ground_truth_available"] is False
         assert body["ground_truth_model_space_mask"] is None
         assert body["ground_truth_model_space_overlay"] is None
+        assert body["raw_metrics"] is None
         assert body["metrics"] is None
+
+
+def test_preprocessing_stages_and_raw_vs_postprocessed_masks(client: TestClient) -> None:
+    """Verifies real preprocessing stages, z-score telemetry, and raw vs post-processed separation."""
+    # Clean without morphology -> 4 core stages, raw == final
+    r_clean = client.post(
+        "/api/v1/inference/segment",
+        json={"patient_id": "patient001", "slice_index": 4},
+    )
+    assert r_clean.status_code == 200
+    d_clean = r_clean.json()
+    assert d_clean["logits_available"] is False
+    assert d_clean["postprocessing_applied"] is False
+    assert [s["stage_id"] for s in d_clean["preprocessing_stages"]] == [
+        "original_mri",
+        "geometry_standardized",
+        "clipped_0_5_99_5",
+        "zscore_normalized",
+    ]
+    z_stage = d_clean["preprocessing_stages"][-1]
+    assert z_stage["tensor_shape"] == [1, 1, 256, 256]
+    assert abs(z_stage["stats"]["mean"]) < 1e-4
+    assert abs(z_stage["stats"]["std"] - 1.0) < 1e-3
+    assert d_clean["raw_model_space_mask"]["data_base64"] == d_clean["model_space_mask"]["data_base64"]
+    assert d_clean["raw_display_space_mask"]["data_base64"] == d_clean["display_space_mask"]["data_base64"]
+
+    # Blur + morphology -> raw and post-processed fields both valid and postprocessing_applied=True
+    r_morph = client.post(
+        "/api/v1/inference/segment",
+        json={
+            "patient_id": "patient001",
+            "slice_index": 4,
+            "corruption": {"type": "gaussian_blur", "severity": "severe"},
+            "mitigation": {"clahe": True, "morphology": True},
+        },
+    )
+    assert r_morph.status_code == 200
+    d_morph = r_morph.json()
+    assert d_morph["postprocessing_applied"] is True
+    assert [s["stage_id"] for s in d_morph["preprocessing_stages"]] == [
+        "original_mri",
+        "geometry_standardized",
+        "clipped_0_5_99_5",
+        "zscore_normalized",
+        "corrupted_input",
+        "restored_model_input",
+    ]
+    assert d_morph["raw_metrics"] is not None
+    assert d_morph["metrics"] is not None
+    raw_arr = _decode_png_array(d_morph["raw_model_space_mask"]["data_base64"])
+    fin_arr = _decode_png_array(d_morph["model_space_mask"]["data_base64"])
+    assert raw_arr.shape == (256, 256)
+    assert fin_arr.shape == (256, 256)

@@ -1,4 +1,12 @@
 import type { AggregatedMetricSummary, CheckpointOverview } from "@/types/api";
+import type { StatusTone } from "@/components/common/StatusBadge";
+
+/** Structured directional interpretation for Holm-Bonferroni hypothesis tests. */
+export interface StatisticalOutcomeDisplay {
+  label: string;
+  shortLabel: string;
+  tone: StatusTone;
+}
 
 /** Formats a floating-point score (e.g. Dice or IoU) with fixed decimals. */
 export function formatScore(value: number | null | undefined, decimals = 4): string {
@@ -24,6 +32,87 @@ export function formatSignedPercent(value: number | null | undefined, decimals =
   }
   const sign = value > 0 ? "+" : "";
   return `${sign}${value.toFixed(decimals)}%`;
+}
+
+/** Formats a 95% confidence interval pair cleanly for patient-level statistics. */
+export function formatConfidenceInterval(
+  lower: number | null | undefined,
+  upper: number | null | undefined,
+  decimals = 4
+): string {
+  if (
+    lower === null ||
+    lower === undefined ||
+    upper === null ||
+    upper === undefined ||
+    !Number.isFinite(lower) ||
+    !Number.isFinite(upper)
+  ) {
+    return "Not available";
+  }
+  return `[${lower.toFixed(decimals)}, ${upper.toFixed(decimals)}]`;
+}
+
+/** Translates backend significance decisions + signed delta into unambiguous directional labels. */
+export function formatStatisticalOutcome(
+  decision: string | null | undefined,
+  delta: number | null | undefined,
+  options?: { confounded?: boolean }
+): StatisticalOutcomeDisplay {
+  const isConfounded = Boolean(options?.confounded);
+  const isNegative = delta !== null && delta !== undefined && delta < 0;
+  const isPositive = delta !== null && delta !== undefined && delta > 0;
+
+  if (!decision || decision === "Reference Baseline") {
+    return {
+      label: "Clean baseline reference",
+      shortLabel: "Clean reference",
+      tone: "neutral",
+    };
+  }
+
+  if (decision === "Significant") {
+    if (isConfounded) {
+      return {
+        label: "Significant score gain after Holm (attribution-confounded)",
+        shortLabel: "Sig. gain (confounded)",
+        tone: "warning",
+      };
+    }
+    if (isNegative) {
+      return {
+        label: "Significant degradation after Holm correction",
+        shortLabel: "Significant degradation (Holm)",
+        tone: "error",
+      };
+    }
+    if (isPositive) {
+      return {
+        label: "Significant improvement after Holm correction",
+        shortLabel: "Significant improvement (Holm)",
+        tone: "success",
+      };
+    }
+    return {
+      label: "Significant difference after Holm correction",
+      shortLabel: "Significant (Holm)",
+      tone: "accent",
+    };
+  }
+
+  if (decision === "Nominal Only (Unadjusted)") {
+    return {
+      label: "Nominal unadjusted result only",
+      shortLabel: "Nominal unadjusted only",
+      tone: "warning",
+    };
+  }
+
+  return {
+    label: "Not significant after Holm correction",
+    shortLabel: "Not significant (Holm)",
+    tone: "neutral",
+  };
 }
 
 /** Formats a p-value in scientific notation for small probabilities or 4 decimals otherwise. */

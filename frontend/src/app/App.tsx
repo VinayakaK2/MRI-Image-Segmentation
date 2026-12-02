@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { SETTINGS_NAV_ITEM, WORKSPACE_NAV_ITEMS } from "@/components/navigation/nav-config";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { PlannedModulePage } from "@/pages/PlannedModulePage";
+import { SegmentationPage } from "@/pages/SegmentationPage";
 import { ThemeProvider } from "@/theme/theme-context";
 
 const queryClient = new QueryClient({
@@ -23,6 +24,7 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<Navigate to="/overview" replace />} />
         <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/segmentation" element={<SegmentationPage />} />
         {plannedWorkspaceRoutes.map((item) => (
           <Route
             key={item.id}

@@ -4,6 +4,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ErrorBar,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -12,7 +13,13 @@ import {
 } from "recharts";
 import { EmptyStatePanel } from "@/components/common/StateMessage";
 import type { Phase4ConditionRecord, Phase4Payload } from "@/types/api";
-import { formatPValue, formatScore, formatSignedDelta } from "@/utils/formatters";
+import {
+  formatConfidenceInterval,
+  formatPValue,
+  formatScore,
+  formatSignedDelta,
+  formatStatisticalOutcome,
+} from "@/utils/formatters";
 
 interface PerformanceComparisonChartProps {
   phase4: Phase4Payload | null | undefined;
@@ -20,6 +27,7 @@ interface PerformanceComparisonChartProps {
 
 type AggregationMode = "patient_level_3d_pooled" | "slice_level";
 type MetricMode = "dice" | "iou";
+type ErrorBarMode = "ci95" | "sd";
 
 interface ChartDatum {
   conditionId: string;
@@ -31,9 +39,14 @@ interface ChartDatum {
   units: string;
   value: number;
   std: number | null;
+  ciLower: number | null;
+  ciUpper: number | null;
+  errorBounds: [number, number] | null;
   deltaVsClean: number | null;
+  rawPValue: number | null;
   holmPValue: number | null;
   significance: string | null;
+  directionalOutcome: string | null;
   fillVar: string;
 }
 
@@ -49,6 +62,8 @@ const SHORT_LABELS: Record<string, string> = {
   contrast_reduction_moderate: "Contrast\nMod",
   contrast_reduction_severe: "Contrast\nSev",
 };
+
+const ZERO_BASED_TICKS = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
 
 function getFamilyColorVar(family: string): string {
   switch (family) {
@@ -68,17 +83,32 @@ function getFamilyColorVar(family: string): string {
 function extractDatum(
   cond: Phase4ConditionRecord,
   aggregation: AggregationMode,
-  metric: MetricMode
+  metric: MetricMode,
+  errorMode: ErrorBarMode
 ): ChartDatum | null {
   const metricKey = metric === "dice" ? "mean_dice_foreground" : "mean_iou_foreground";
   let value: number | undefined;
   let std: number | null = null;
+  let ciLower: number | null = null;
+  let ciUpper: number | null = null;
+  let errorBounds: [number, number] | null = null;
 
   if (aggregation === "patient_level_3d_pooled") {
     const summary = cond.patient_level_summary?.[metricKey];
     value = summary?.mean;
     std = summary?.std ?? null;
+    ciLower = summary?.ci_95_lower ?? null;
+    ciUpper = summary?.ci_95_upper ?? null;
+
+    if (value !== undefined && Number.isFinite(value)) {
+      if (errorMode === "ci95" && ciLower !== null && ciUpper !== null) {
+        errorBounds = [Math.max(0, value - ciLower), Math.max(0, ciUpper - value)];
+      } else if (errorMode === "sd" && std !== null) {
+        errorBounds = [Math.max(0, std), Math.max(0, std)];
+      }
+    }
   } else {
+    // Canonical artifacts store unweighted slice means without slice-level SD or CI
     value = cond.slice_level?.[metricKey];
   }
 
@@ -87,6 +117,10 @@ function extractDatum(
   }
 
   const comp = cond.statistical_comparison_vs_clean;
+  const outcome = comp
+    ? formatStatisticalOutcome(comp.significance_decision, comp.mean_difference)
+    : null;
+
   return {
     conditionId: cond.condition_id,
     shortLabel: SHORT_LABELS[cond.condition_id] ?? cond.condition_id,
@@ -97,12 +131,17 @@ function extractDatum(
     units: cond.units,
     value,
     std,
+    ciLower,
+    ciUpper,
+    errorBounds,
     deltaVsClean:
       aggregation === "patient_level_3d_pooled" && metric === "dice" && comp
         ? comp.mean_difference
         : null,
+    rawPValue: comp ? comp.paired_t_pvalue_raw : null,
     holmPValue: comp ? comp.paired_t_pvalue_holm : null,
     significance: comp ? comp.significance_decision : null,
+    directionalOutcome: outcome?.label ?? null,
     fillVar: getFamilyColorVar(cond.family),
   };
 }
@@ -119,13 +158,15 @@ function ChartTooltipContent({ active, payload, aggregation, metric }: CustomToo
     return null;
   }
   const d = payload[0].payload;
-  const metricLabel = metric === "dice" ? "Foreground Dice" : "Foreground IoU";
+  const metricLabel = metric === "dice" ? "Macro FG Dice" : "Macro FG IoU";
   const aggLabel =
-    aggregation === "patient_level_3d_pooled" ? "Patient 3D Pooled (n=15)" : "Slice 2D Avg (n=131)";
+    aggregation === "patient_level_3d_pooled"
+      ? "Per-patient 3D pooled-voxel (n=15)"
+      : "Slice 2D unweighted mean (n=131 nested slices)";
 
   return (
     <div
-      className="rounded-xl border p-3 text-xs shadow-lg"
+      className="max-w-xs rounded-xl border p-3 text-xs shadow-lg"
       style={{
         backgroundColor: "var(--chart-tooltip-bg)",
         borderColor: "var(--chart-tooltip-border)",
@@ -142,18 +183,35 @@ function ChartTooltipContent({ active, payload, aggregation, metric }: CustomToo
             {d.std !== null ? ` ± ${d.std.toFixed(4)}` : ""}
           </span>
         </div>
+        {d.ciLower !== null && d.ciUpper !== null && (
+          <div className="flex justify-between gap-4">
+            <span className="text-ink-secondary">95% CI (n=15):</span>
+            <span className="font-mono">
+              {formatConfidenceInterval(d.ciLower, d.ciUpper, 4)}
+            </span>
+          </div>
+        )}
         {d.deltaVsClean !== null && (
           <div className="flex justify-between gap-4">
             <span className="text-ink-secondary">Paired Δ vs Clean:</span>
             <span className="font-mono">{formatSignedDelta(d.deltaVsClean, 4)}</span>
           </div>
         )}
-        {d.holmPValue !== null && (
-          <div className="flex justify-between gap-4">
-            <span className="text-ink-secondary">Holm p (m=9):</span>
-            <span className="font-mono">
-              {formatPValue(d.holmPValue)} ({d.significance})
-            </span>
+        {d.rawPValue !== null && d.holmPValue !== null && (
+          <>
+            <div className="flex justify-between gap-4">
+              <span className="text-ink-secondary">Paired t raw p:</span>
+              <span className="font-mono">{formatPValue(d.rawPValue)}</span>
+            </div>
+            <div className="flex justify-between gap-4">
+              <span className="text-ink-secondary">Holm p (m=9):</span>
+              <span className="font-mono">{formatPValue(d.holmPValue)}</span>
+            </div>
+          </>
+        )}
+        {d.directionalOutcome && (
+          <div className="mt-1 border-t border-border-subtle pt-1 text-[11px] font-medium text-ink">
+            {d.directionalOutcome}
           </div>
         )}
       </div>
@@ -161,25 +219,26 @@ function ChartTooltipContent({ active, payload, aggregation, metric }: CustomToo
   );
 }
 
-/** Section G: Interactive Recharts Phase 4 comparison separating patient-level and slice-level series. */
+/** Section G: Zero-based Recharts Phase 4 comparison separating patient-level and slice-level series. */
 export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChartProps) {
   const [aggregation, setAggregation] = useState<AggregationMode>("patient_level_3d_pooled");
   const [metric, setMetric] = useState<MetricMode>("dice");
+  const [errorMode, setErrorMode] = useState<ErrorBarMode>("ci95");
 
   const chartData = useMemo(() => {
     if (!phase4 || !phase4.available) {
       return [];
     }
     return phase4.conditions
-      .map((cond) => extractDatum(cond, aggregation, metric))
+      .map((cond) => extractDatum(cond, aggregation, metric, errorMode))
       .filter((item): item is ChartDatum => item !== null);
-  }, [phase4, aggregation, metric]);
+  }, [phase4, aggregation, metric, errorMode]);
 
   const cleanValue = chartData.find((d) => d.conditionId === "clean_baseline")?.value;
 
   if (!phase4 || !phase4.available || chartData.length === 0) {
     return (
-      <section aria-labelledby="perf-chart-heading">
+      <section id="performance-comparison" aria-labelledby="perf-chart-heading" className="scroll-mt-20">
         <h2 id="perf-chart-heading" className="mb-3 text-[18px] font-semibold text-ink">
           Performance Comparison Across Phase 4 Conditions
         </h2>
@@ -193,10 +252,11 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
 
   return (
     <section
+      id="performance-comparison"
       aria-labelledby="perf-chart-heading"
-      className="rounded-card border border-border-subtle bg-surface p-5"
+      className="scroll-mt-20 rounded-card border border-border-subtle bg-surface p-5"
     >
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 id="perf-chart-heading" className="text-[18px] font-semibold text-ink">
             Performance Comparison Across Phase 4 Conditions
@@ -204,8 +264,11 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
           <p className="mt-0.5 text-xs text-ink-secondary">
             {metric === "dice" ? "Macro Foreground Dice (RV, MYO, LV)" : "Macro Foreground IoU (RV, MYO, LV)"} ·{" "}
             {aggregation === "patient_level_3d_pooled"
-              ? `Patient-level 3D volume pooled (n=${phase4.n_patients ?? 15})`
-              : `Slice-level 2D arithmetic mean (n=${phase4.total_test_slices ?? 131})`}
+              ? `Patient-level 3D pooled (n=${phase4.n_patients ?? 15}) · Error bars: ${
+                  errorMode === "ci95" ? "95% Student-t CI (df=14)" : "± 1 sample SD across 15 patients"
+                }`
+              : `Slice-level 2D unweighted mean (n=${phase4.total_test_slices ?? 131} nested slices) · Error bars omitted (means only in artifacts)`}
+            {" · Y-axis: 0.00–1.00 (zero-based)"}
           </p>
         </div>
 
@@ -271,14 +334,47 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
               IoU
             </button>
           </div>
+
+          {aggregation === "patient_level_3d_pooled" && (
+            <div
+              role="group"
+              aria-label="Error bar dispersion selector"
+              className="inline-flex rounded-xl border border-border-subtle bg-surface-secondary p-0.5 text-xs"
+            >
+              <button
+                type="button"
+                aria-pressed={errorMode === "ci95"}
+                onClick={() => setErrorMode("ci95")}
+                className={`rounded-[10px] px-2.5 py-1.5 font-medium transition-colors ${
+                  errorMode === "ci95"
+                    ? "bg-surface text-ink shadow-sm"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                95% CI
+              </button>
+              <button
+                type="button"
+                aria-pressed={errorMode === "sd"}
+                onClick={() => setErrorMode("sd")}
+                className={`rounded-[10px] px-2.5 py-1.5 font-medium transition-colors ${
+                  errorMode === "sd"
+                    ? "bg-surface text-ink shadow-sm"
+                    : "text-ink-secondary hover:text-ink"
+                }`}
+              >
+                ± 1 SD
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Explicit Color Legend */}
-      <div className="mb-3 flex flex-wrap items-center gap-4 text-xs text-ink-secondary">
+      {/* Explicit Color & Reference Legend */}
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "var(--chart-baseline)" }} />
-          Clean Baseline
+          Clean Baseline ({formatScore(cleanValue, 4)})
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "var(--chart-noise)" }} />
@@ -294,7 +390,7 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
         </span>
       </div>
 
-      <div className="h-80 w-full">
+      <div className="h-72 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} margin={{ top: 12, right: 16, left: 0, bottom: 20 }}>
             <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
@@ -307,7 +403,8 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
               axisLine={{ stroke: "var(--chart-grid)" }}
             />
             <YAxis
-              domain={[0.5, 1.0]}
+              domain={[0, 1]}
+              ticks={ZERO_BASED_TICKS}
               tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
               tickFormatter={(v: number) => v.toFixed(2)}
               tickLine={false}
@@ -330,6 +427,15 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
               {chartData.map((entry) => (
                 <Cell key={entry.conditionId} fill={entry.fillVar} />
               ))}
+              {aggregation === "patient_level_3d_pooled" && (
+                <ErrorBar
+                  dataKey="errorBounds"
+                  width={5}
+                  strokeWidth={1.5}
+                  stroke="var(--text-primary)"
+                  direction="y"
+                />
+              )}
             </Bar>
           </BarChart>
         </ResponsiveContainer>

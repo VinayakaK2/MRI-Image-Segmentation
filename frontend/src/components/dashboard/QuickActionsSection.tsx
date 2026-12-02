@@ -12,11 +12,11 @@ interface QuickActionItem {
 
 const QUICK_ACTIONS: QuickActionItem[] = [
   {
-    title: "Start New Segmentation",
-    description: "Run single-slice inference on held-out ACDC test patients.",
+    title: "Open Segmentation Workspace",
+    description: "Inspect ACDC ED slices, preprocessing stages, and run synchronous inference.",
     destination: "/segmentation",
     icon: Activity,
-    availabilityLabel: "Planned · Phase 2",
+    availabilityLabel: "Active",
   },
   {
     title: "View Robustness Experiments",

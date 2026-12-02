@@ -14,6 +14,11 @@ class MockResizeObserver {
 }
 window.ResizeObserver = MockResizeObserver;
 
+// Safe null getContext polyfill in jsdom when canvas native bindings are not installed
+if (typeof HTMLCanvasElement !== "undefined") {
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+}
+
 // Plain matchMedia polyfill immune to vi.restoreAllMocks()
 Object.defineProperty(window, "matchMedia", {
   writable: true,
