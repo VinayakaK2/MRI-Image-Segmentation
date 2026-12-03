@@ -6,11 +6,13 @@ export interface OverviewSectionItem {
 }
 
 export const OVERVIEW_SECTIONS: OverviewSectionItem[] = [
-  { id: "baseline-performance", label: "Baseline Performance" },
-  { id: "phase4-robustness", label: "Phase 4 Robustness Findings" },
-  { id: "phase5-mitigation", label: "Phase 5 Mitigation Findings" },
-  { id: "performance-comparison", label: "Performance Comparison" },
-  { id: "experiment-overview", label: "Research Experiment Overview" },
+  { id: "research-introduction", label: "1. Introduction" },
+  { id: "key-research-findings", label: "2. Key Findings" },
+  { id: "cardiac-segmentation-visual", label: "3. Cardiac MRI" },
+  { id: "clean-test-baseline", label: "4. Clean Baseline" },
+  { id: "image-quality-robustness", label: "5. Robustness" },
+  { id: "mitigation-experiments", label: "6. Mitigation" },
+  { id: "conclusion-limitations", label: "7. Conclusions & Limits" },
 ];
 
 /** Compact sticky in-page anchor navigation for jumping between Overview sections. */

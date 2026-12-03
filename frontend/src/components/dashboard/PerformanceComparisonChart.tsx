@@ -161,8 +161,8 @@ function ChartTooltipContent({ active, payload, aggregation, metric }: CustomToo
   const metricLabel = metric === "dice" ? "Macro FG Dice" : "Macro FG IoU";
   const aggLabel =
     aggregation === "patient_level_3d_pooled"
-      ? "Per-patient 3D pooled-voxel (n=15)"
-      : "Slice 2D unweighted mean (n=131 nested slices)";
+      ? "Patient-level pooled across ED slices (n=15 patients)"
+      : "Slice-level unweighted mean (n=131 nested 2D slices)";
 
   return (
     <div
@@ -204,7 +204,7 @@ function ChartTooltipContent({ active, payload, aggregation, metric }: CustomToo
               <span className="font-mono">{formatPValue(d.rawPValue)}</span>
             </div>
             <div className="flex justify-between gap-4">
-              <span className="text-ink-secondary">Holm p (m=9):</span>
+              <span className="text-ink-secondary">Holm-adjusted p (m=9):</span>
               <span className="font-mono">{formatPValue(d.holmPValue)}</span>
             </div>
           </>
@@ -264,10 +264,10 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
           <p className="mt-0.5 text-xs text-ink-secondary">
             {metric === "dice" ? "Macro Foreground Dice (RV, MYO, LV)" : "Macro Foreground IoU (RV, MYO, LV)"} ·{" "}
             {aggregation === "patient_level_3d_pooled"
-              ? `Patient-level 3D pooled (n=${phase4.n_patients ?? 15}) · Error bars: ${
+              ? `Patient-level pooled (n=${phase4.n_patients ?? 15} patients) · Error bars: ${
                   errorMode === "ci95" ? "95% Student-t CI (df=14)" : "± 1 sample SD across 15 patients"
                 }`
-              : `Slice-level 2D unweighted mean (n=${phase4.total_test_slices ?? 131} nested slices) · Error bars omitted (means only in artifacts)`}
+              : `Slice-level unweighted mean (n=${phase4.total_test_slices ?? 131} nested slices) · Error bars omitted (means only in artifacts)`}
             {" · Y-axis: 0.00–1.00 (zero-based)"}
           </p>
         </div>
@@ -288,7 +288,7 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
                   : "text-ink-secondary hover:text-ink"
               }`}
             >
-              Patient 3D (n=15)
+              Patient-level (n=15)
             </button>
             <button
               type="button"
@@ -300,7 +300,7 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
                   : "text-ink-secondary hover:text-ink"
               }`}
             >
-              Slice 2D (n=131)
+              Slice-level (n=131)
             </button>
           </div>
 

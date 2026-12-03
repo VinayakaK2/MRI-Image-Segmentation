@@ -14,6 +14,7 @@ import {
 
 interface ExperimentOverviewTableProps {
   experiments: ExperimentsResponse | undefined;
+  lockedPhase?: 4 | 5;
 }
 
 type ExperimentTab = "phase4" | "phase5";
@@ -24,10 +25,18 @@ const CONFOUNDED_CLAHE_FAMILIES = new Set([
 ]);
 
 /** Section H: Factual Research Experiment Overview backed strictly by GET /api/v1/experiments. */
-export function ExperimentOverviewTable({ experiments }: ExperimentOverviewTableProps) {
-  const [activeTab, setActiveTab] = useState<ExperimentTab>("phase4");
+export function ExperimentOverviewTable({
+  experiments,
+  lockedPhase,
+}: ExperimentOverviewTableProps) {
+  const [activeTab, setActiveTab] = useState<ExperimentTab>(
+    lockedPhase === 5 ? "phase5" : "phase4"
+  );
   const [selectedFamilyId, setSelectedFamilyId] = useState<string>("all");
   const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
+
+  const effectiveTab: ExperimentTab =
+    lockedPhase === 4 ? "phase4" : lockedPhase === 5 ? "phase5" : activeTab;
 
   const phase4 = experiments?.phase4;
   const phase5 = experiments?.phase5;
@@ -46,7 +55,7 @@ export function ExperimentOverviewTable({ experiments }: ExperimentOverviewTable
 
   return (
     <section
-      id="experiment-overview"
+      id={lockedPhase ? undefined : "experiment-overview"}
       aria-labelledby="experiment-overview-heading"
       className="scroll-mt-20 rounded-card border border-border-subtle bg-surface p-5"
     >
@@ -60,47 +69,49 @@ export function ExperimentOverviewTable({ experiments }: ExperimentOverviewTable
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Experiment phase selector"
-          className="inline-flex shrink-0 rounded-xl border border-border-subtle bg-surface-secondary p-0.5 text-xs"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "phase4"}
-            onClick={() => {
-              setActiveTab("phase4");
-              setExpandedRowKey(null);
-            }}
-            className={`whitespace-nowrap rounded-[10px] px-3 py-1.5 font-medium transition-colors ${
-              activeTab === "phase4"
-                ? "bg-surface text-ink shadow-sm"
-                : "text-ink-secondary hover:text-ink"
-            }`}
+        {!lockedPhase && (
+          <div
+            role="tablist"
+            aria-label="Experiment phase selector"
+            className="inline-flex shrink-0 rounded-xl border border-border-subtle bg-surface-secondary p-0.5 text-xs"
           >
-            Phase 4 · Robustness ({phase4Count})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "phase5"}
-            onClick={() => {
-              setActiveTab("phase5");
-              setExpandedRowKey(null);
-            }}
-            className={`whitespace-nowrap rounded-[10px] px-3 py-1.5 font-medium transition-colors ${
-              activeTab === "phase5"
-                ? "bg-surface text-ink shadow-sm"
-                : "text-ink-secondary hover:text-ink"
-            }`}
-          >
-            Phase 5 · Hypotheses ({allPhase5Rows.length})
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === "phase4"}
+              onClick={() => {
+                setActiveTab("phase4");
+                setExpandedRowKey(null);
+              }}
+              className={`whitespace-nowrap rounded-[10px] px-3 py-1.5 font-medium transition-colors ${
+                effectiveTab === "phase4"
+                  ? "bg-surface text-ink shadow-sm"
+                  : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              Phase 4 · Robustness ({phase4Count})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveTab === "phase5"}
+              onClick={() => {
+                setActiveTab("phase5");
+                setExpandedRowKey(null);
+              }}
+              className={`whitespace-nowrap rounded-[10px] px-3 py-1.5 font-medium transition-colors ${
+                effectiveTab === "phase5"
+                  ? "bg-surface text-ink shadow-sm"
+                  : "text-ink-secondary hover:text-ink"
+              }`}
+            >
+              Phase 5 · Hypotheses ({allPhase5Rows.length})
+            </button>
+          </div>
+        )}
       </div>
 
-      {activeTab === "phase4" && (
+      {effectiveTab === "phase4" && (
         <>
           {!phase4 || !phase4.available || phase4.conditions.length === 0 ? (
             <EmptyStatePanel
@@ -116,11 +127,11 @@ export function ExperimentOverviewTable({ experiments }: ExperimentOverviewTable
                       <span className="sr-only">Details</span>
                     </th>
                     <th className="py-2 pr-3 font-semibold">Condition</th>
-                    <th className="py-2 pr-3 font-semibold">Patient 3D (n=15)</th>
-                    <th className="py-2 pr-3 font-semibold">Slice 2D (n=131)</th>
-                    <th className="py-2 pr-3 font-semibold">Paired Δ (3D)</th>
-                    <th className="py-2 pr-3 font-semibold">Raw p (t)</th>
-                    <th className="py-2 pr-3 font-semibold">Holm p (m=9)</th>
+                    <th className="py-2 pr-3 font-semibold">Patient-level (n=15)</th>
+                    <th className="py-2 pr-3 font-semibold">Slice-level (n=131)</th>
+                    <th className="py-2 pr-3 font-semibold">Paired Δ (Patient)</th>
+                    <th className="py-2 pr-3 font-semibold">Raw p (t-test)</th>
+                    <th className="py-2 pr-3 font-semibold">Holm-adj. p (m=9)</th>
                     <th className="py-2 font-semibold">Statistical Result</th>
                   </tr>
                 </thead>
@@ -203,9 +214,9 @@ export function ExperimentOverviewTable({ experiments }: ExperimentOverviewTable
                               ) : (
                                 <div>
                                   <span className="font-semibold text-ink">Clean Benchmark Reference: </span>
-                                  Patient 3D Dice {formatScore(p3d?.mean, 4)} ± {p3d?.std.toFixed(4)} (95% CI{" "}
+                                  Patient-level pooled Dice {formatScore(p3d?.mean, 4)} ± {p3d?.std.toFixed(4)} (95% CI{" "}
                                   <span className="font-mono">{formatConfidenceInterval(p3d?.ci_95_lower, p3d?.ci_95_upper, 4)}</span>
-                                  , n=15); Slice 2D unweighted mean {formatScore(s2d, 4)} (n=131 nested slices).
+                                  , n=15); Slice-level unweighted mean {formatScore(s2d, 4)} (n=131 nested slices).
                                 </div>
                               )}
                             </td>
@@ -221,7 +232,7 @@ export function ExperimentOverviewTable({ experiments }: ExperimentOverviewTable
         </>
       )}
 
-      {activeTab === "phase5" && (
+      {effectiveTab === "phase5" && (
         <>
           {!phase5 || !phase5.available || allPhase5Rows.length === 0 ? (
             <EmptyStatePanel
@@ -276,11 +287,11 @@ export function ExperimentOverviewTable({ experiments }: ExperimentOverviewTable
                       </th>
                       <th className="py-2 pr-3 font-semibold">Holm Family (Local)</th>
                       <th className="py-2 pr-3 font-semibold">Condition</th>
-                      <th className="py-2 pr-3 font-semibold">Patient 3D (n=15)</th>
-                      <th className="py-2 pr-3 font-semibold">Slice 2D (n=131)</th>
-                      <th className="py-2 pr-3 font-semibold">Paired Δ</th>
-                      <th className="py-2 pr-3 font-semibold">Raw p (t)</th>
-                      <th className="py-2 pr-3 font-semibold">Holm p (Local)</th>
+                      <th className="py-2 pr-3 font-semibold">Patient-level (n=15)</th>
+                      <th className="py-2 pr-3 font-semibold">Slice-level (n=131)</th>
+                      <th className="py-2 pr-3 font-semibold">Paired Δ (Patient)</th>
+                      <th className="py-2 pr-3 font-semibold">Raw p (t-test)</th>
+                      <th className="py-2 pr-3 font-semibold">Holm-adj. p (Local)</th>
                       <th className="py-2 font-semibold">Statistical Result</th>
                     </tr>
                   </thead>

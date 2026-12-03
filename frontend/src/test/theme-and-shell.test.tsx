@@ -8,6 +8,7 @@ import { BackendStatusIndicator } from "@/components/navigation/BackendStatusInd
 import { ApiClientError } from "@/services/api/client";
 import * as experimentsApi from "@/services/api/experiments";
 import * as healthApi from "@/services/api/health";
+import * as inferenceApi from "@/services/api/inference";
 import * as overviewApi from "@/services/api/overview";
 import * as patientsApi from "@/services/api/patients";
 import {
@@ -15,6 +16,7 @@ import {
   MOCK_HEALTH_OK,
   MOCK_OVERVIEW_OK,
   MOCK_PATIENTS_OK,
+  MOCK_SEGMENT_RESPONSE_OK,
   MOCK_SLICE_PREVIEW_OK,
 } from "@/test/fixtures";
 import { ThemeProvider } from "@/theme/theme-context";
@@ -43,6 +45,7 @@ describe("Application shell, navigation, theme persistence, and backend status",
     vi.spyOn(experimentsApi, "getExperiments").mockResolvedValue(MOCK_EXPERIMENTS_OK);
     vi.spyOn(patientsApi, "getTestPatients").mockResolvedValue(MOCK_PATIENTS_OK);
     vi.spyOn(patientsApi, "getSlicePreview").mockResolvedValue(MOCK_SLICE_PREVIEW_OK);
+    vi.spyOn(inferenceApi, "executeSegmentationInference").mockResolvedValue(MOCK_SEGMENT_RESPONSE_OK);
   });
 
   it("navigates across sidebar links, preserves active state, and shows honest planned routes", async () => {

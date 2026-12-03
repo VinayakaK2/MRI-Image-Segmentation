@@ -17,7 +17,7 @@ export function OverviewHeader({ overview }: OverviewHeaderProps) {
           Research Overview
         </h1>
         <p className="mt-1 text-sm text-ink-secondary">
-          Cardiac MRI segmentation and robustness evaluation.
+          Doctor-first synthesis of cardiac MRI segmentation robustness and mitigation experiments.
         </p>
       </div>
 

@@ -1,13 +1,13 @@
 import { ErrorStatePanel } from "@/components/common/StateMessage";
-import { BaselineMetricCards } from "@/components/dashboard/BaselineMetricCards";
-import { ExperimentOverviewTable } from "@/components/dashboard/ExperimentOverviewTable";
-import { MitigationSummarySection } from "@/components/dashboard/MitigationSummarySection";
+import { CardiacAnatomyShowcaseSection } from "@/components/dashboard/CardiacAnatomyShowcaseSection";
+import { CleanBaselineSection } from "@/components/dashboard/CleanBaselineSection";
+import { KeyResearchFindingsSection } from "@/components/dashboard/KeyResearchFindingsSection";
+import { MitigationNarrativeSection } from "@/components/dashboard/MitigationNarrativeSection";
 import { OverviewHeader } from "@/components/dashboard/OverviewHeader";
 import { OverviewSectionNav } from "@/components/dashboard/OverviewSectionNav";
-import { PerformanceComparisonChart } from "@/components/dashboard/PerformanceComparisonChart";
-import { ProjectModelSummary } from "@/components/dashboard/ProjectModelSummary";
-import { QuickActionsSection } from "@/components/dashboard/QuickActionsSection";
-import { RobustnessSummarySection } from "@/components/dashboard/RobustnessSummarySection";
+import { ResearchConclusionSection } from "@/components/dashboard/ResearchConclusionSection";
+import { ResearchIntroductionSection } from "@/components/dashboard/ResearchIntroductionSection";
+import { RobustnessNarrativeSection } from "@/components/dashboard/RobustnessNarrativeSection";
 import { useExperiments } from "@/hooks/use-experiments";
 import { useHealth } from "@/hooks/use-health";
 import { useOverview } from "@/hooks/use-overview";
@@ -16,20 +16,13 @@ import { ApiClientError } from "@/services/api/client";
 function OverviewLoadingSkeleton() {
   return (
     <div aria-busy="true" aria-label="Loading research overview" className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, idx) => (
-          <div
-            key={idx}
-            className="h-36 animate-pulse rounded-card border border-border-subtle bg-surface"
-          />
-        ))}
-      </div>
-      <div className="h-56 animate-pulse rounded-card border border-border-subtle bg-surface" />
+      <div className="h-44 animate-pulse rounded-card border border-border-subtle bg-surface" />
+      <div className="h-64 animate-pulse rounded-card border border-border-subtle bg-surface" />
     </div>
   );
 }
 
-/** Primary Overview Dashboard (/overview) driven strictly by FastAPI backend responses. */
+/** Doctor-first Research Overview (/overview) grounded strictly in canonical FastAPI data. */
 export function OverviewPage() {
   const healthQuery = useHealth();
   const overviewQuery = useOverview();
@@ -43,15 +36,19 @@ export function OverviewPage() {
   const experimentsCode =
     experimentsError instanceof ApiClientError ? experimentsError.errorCode : undefined;
 
+  const backendReady = Boolean(
+    healthQuery.data?.status === "ok" && healthQuery.data?.model_initialized
+  );
+
   return (
     <div className="space-y-6">
-      {/* Section A: Page Header */}
+      {/* Compact Page Title */}
       <OverviewHeader overview={overviewQuery.data} />
 
-      {/* Section B: Compact In-Page Section Navigation */}
+      {/* Sticky 7-Section Story Navigation */}
       <OverviewSectionNav />
 
-      {/* Sections C & D: Baseline Metrics & Project Summary */}
+      {/* Section 1: Research Introduction & Scope */}
       {overviewQuery.isLoading ? (
         <OverviewLoadingSkeleton />
       ) : overviewQuery.isError || !overviewQuery.data ? (
@@ -71,20 +68,14 @@ export function OverviewPage() {
           isRetrying={overviewQuery.isFetching}
         />
       ) : (
-        <>
-          <BaselineMetricCards
-            overview={overviewQuery.data}
-            phase4={experimentsQuery.data?.phase4}
-          />
-          <ProjectModelSummary overview={overviewQuery.data} />
-        </>
+        <ResearchIntroductionSection overview={overviewQuery.data} />
       )}
 
-      {/* Sections E, F, G, H: Phase 4 & 5 Findings, Chart, and Experiment Overview */}
+      {/* Section 2: Prominent Key Research Findings */}
       {experimentsQuery.isLoading ? (
         <div
           aria-busy="true"
-          aria-label="Loading Phase 4 and Phase 5 experiments"
+          aria-label="Loading Phase 4 and Phase 5 research findings"
           className="h-72 animate-pulse rounded-card border border-border-subtle bg-surface"
         />
       ) : experimentsQuery.isError || !experimentsQuery.data ? (
@@ -100,16 +91,38 @@ export function OverviewPage() {
           isRetrying={experimentsQuery.isFetching}
         />
       ) : (
+        <KeyResearchFindingsSection
+          phase4={experimentsQuery.data.phase4}
+          phase5={experimentsQuery.data.phase5}
+        />
+      )}
+
+      {/* Section 3: Actual ACDC Cardiac MRI & Anatomical Segmentation */}
+      {overviewQuery.data && (
+        <CardiacAnatomyShowcaseSection backendReady={backendReady} />
+      )}
+
+      {/* Section 4: Clean-Test Baseline (Separated Patient 3D vs Slice 2D) */}
+      {overviewQuery.data && (
+        <CleanBaselineSection
+          overview={overviewQuery.data}
+          phase4={experimentsQuery.data?.phase4}
+        />
+      )}
+
+      {/* Sections 5 & 6: Controlled Robustness & Mitigation Narrative + Level-3 Evidence */}
+      {experimentsQuery.data && (
         <>
-          <RobustnessSummarySection phase4={experimentsQuery.data.phase4} />
-          <MitigationSummarySection phase5={experimentsQuery.data.phase5} />
-          <PerformanceComparisonChart phase4={experimentsQuery.data.phase4} />
-          <ExperimentOverviewTable experiments={experimentsQuery.data} />
+          <RobustnessNarrativeSection
+            experiments={experimentsQuery.data}
+            backendReady={backendReady}
+          />
+          <MitigationNarrativeSection experiments={experimentsQuery.data} />
         </>
       )}
 
-      {/* Section I: Quick Actions */}
-      <QuickActionsSection />
+      {/* Section 7: Final Research Conclusion & Limitations */}
+      <ResearchConclusionSection />
     </div>
   );
 }
