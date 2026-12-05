@@ -65,6 +65,35 @@ const SHORT_LABELS: Record<string, string> = {
 
 const ZERO_BASED_TICKS = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
 
+interface MultilineTickProps {
+  x?: number;
+  y?: number;
+  payload?: { value: string };
+}
+
+/** Renders compact two-line X-axis tick labels cleanly without horizontal label collisions on tablet/mobile. */
+function MultilineXAxisTick({ x = 0, y = 0, payload }: MultilineTickProps) {
+  const lines = (payload?.value ?? "").split("\n");
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={0}
+        y={0}
+        dy={12}
+        textAnchor="middle"
+        fill="var(--chart-axis)"
+        fontSize={10.5}
+      >
+        {lines.map((line, index) => (
+          <tspan key={line} x={0} dy={index === 0 ? 0 : 13}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
 function getFamilyColorVar(family: string): string {
   switch (family) {
     case "clean":
@@ -254,14 +283,14 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
     <section
       id="performance-comparison"
       aria-labelledby="perf-chart-heading"
-      className="scroll-mt-20 rounded-card border border-border-subtle bg-surface p-5"
+      className="scroll-mt-28 space-y-5 rounded-2xl border border-border-subtle/85 bg-surface p-6 sm:p-8"
     >
-      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 id="perf-chart-heading" className="text-[18px] font-semibold text-ink">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1">
+          <h2 id="perf-chart-heading" className="text-[17px] font-semibold text-ink">
             Performance Comparison Across Phase 4 Conditions
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <p className="text-xs leading-relaxed text-ink-secondary">
             {metric === "dice" ? "Macro Foreground Dice (RV, MYO, LV)" : "Macro Foreground IoU (RV, MYO, LV)"} ·{" "}
             {aggregation === "patient_level_3d_pooled"
               ? `Patient-level pooled (n=${phase4.n_patients ?? 15} patients) · Error bars: ${
@@ -272,7 +301,7 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div
             role="group"
             aria-label="Aggregation level selector"
@@ -396,9 +425,9 @@ export function PerformanceComparisonChart({ phase4 }: PerformanceComparisonChar
             <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="shortLabel"
-              tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+              tick={<MultilineXAxisTick />}
               interval={0}
-              height={42}
+              height={46}
               tickLine={false}
               axisLine={{ stroke: "var(--chart-grid)" }}
             />

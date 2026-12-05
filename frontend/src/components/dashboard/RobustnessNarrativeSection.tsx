@@ -112,20 +112,20 @@ export function RobustnessNarrativeSection({
     <section
       id="image-quality-robustness"
       aria-labelledby="robustness-section-heading"
-      className="scroll-mt-20 space-y-5"
+      className="scroll-mt-28 space-y-10 border-t border-border-subtle/80 pt-12 sm:pt-14"
     >
-      <div>
-        <h2 id="robustness-section-heading" className="text-[18px] font-semibold text-ink">
+      <div className="max-w-3xl space-y-2">
+        <h2 id="robustness-section-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-[22px]">
           Image-Quality Robustness (Phase 4 Stress Evaluation)
         </h2>
-        <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+        <p className="max-w-[66ch] text-sm leading-[1.7] text-ink-secondary">
           Image blurring and severe contrast reduction disrupted cardiac boundary delineation far more than additive Gaussian noise. Each synthetic stress level was compared against clean scans using paired two-tailed Student&apos;s t-tests across{" "}
-          <strong className="text-ink">n={phase4.n_patients ?? 15} patients</strong> (df=14), with Holm-Bonferroni adjustment across m=9 stress tests.
+          <span className="font-medium text-ink">n={phase4.n_patients ?? 15} patients</span> (df=14), with Holm-Bonferroni adjustment across m=9 stress tests.
         </p>
       </div>
 
-      {/* Three Condition Narrative & Severity Cards */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      {/* Three Calm Condition Comparison Panels (No Inner Nested Boxes) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {CORRUPTION_PROFILES.map((profile) => {
           const conditions = phase4.conditions.filter((c) => c.family === profile.familyKey);
           const severeCond =
@@ -139,14 +139,14 @@ export function RobustnessNarrativeSection({
           return (
             <article
               key={profile.familyKey}
-              className={`flex flex-col justify-between rounded-card border bg-surface p-4 ${
-                profile.emphasized ? "border-status-error/50" : "border-border-subtle"
+              className={`flex flex-col justify-between space-y-6 rounded-2xl border border-border-subtle/85 bg-surface p-6 sm:p-7 ${
+                profile.emphasized ? "border-t-2 border-t-status-error" : ""
               }`}
             >
-              <div className="space-y-3">
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-base font-semibold text-ink">{profile.title}</h3>
+              <div className="space-y-5">
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-[17px] font-semibold text-ink">{profile.title}</h3>
                     {profile.emphasized && (
                       <StatusBadge tone="error">Largest Degradation</StatusBadge>
                     )}
@@ -160,72 +160,71 @@ export function RobustnessNarrativeSection({
                   )}
                 </div>
 
-                {/* Level 1: Anatomical Meaning */}
-                <p className="text-xs leading-relaxed text-ink">{profile.clinicalMeaning}</p>
+                {/* Level 1: Clinician Explanation */}
+                <p className="text-[13.5px] leading-[1.7] text-ink-secondary">{profile.clinicalMeaning}</p>
 
-                {/* Level 2: Exact Severity Breakdown (Mild / Moderate / Severe) */}
-                <div className="space-y-1.5 rounded-xl border border-border-subtle bg-surface-secondary/40 p-3">
-                  <div className="text-[11px] font-semibold text-ink-secondary">
+                {/* Level 2: Clean Hairline-Separated Severity List */}
+                <div className="space-y-2 border-t border-border-subtle/70 pt-4">
+                  <div className="text-xs font-medium text-ink-secondary">
                     Patient-level pooled Dice (n=15) across severity tiers
                   </div>
-                  {conditions.map((cond) => {
-                    const comp = cond.statistical_comparison_vs_clean;
-                    const p3d = cond.patient_level_summary?.mean_dice_foreground?.mean;
-                    const outcome = comp
-                      ? formatStatisticalOutcome(comp.significance_decision, comp.mean_difference)
-                      : null;
+                  <div className="divide-y divide-border-subtle/50">
+                    {conditions.map((cond) => {
+                      const comp = cond.statistical_comparison_vs_clean;
+                      const p3d = cond.patient_level_summary?.mean_dice_foreground?.mean;
+                      const outcome = comp
+                        ? formatStatisticalOutcome(comp.significance_decision, comp.mean_difference)
+                        : null;
 
-                    return (
-                      <div
-                        key={cond.condition_id}
-                        className="border-t border-border-subtle/70 pt-1.5 first:border-t-0 first:pt-0 text-[11px]"
-                      >
-                        <div className="flex items-center justify-between gap-2 font-medium text-ink">
-                          <span className="capitalize">
-                            {cond.severity}{" "}
-                            <span className="font-normal text-ink-secondary">
-                              ({profile.paramPrefix}={cond.param_value}
-                              {cond.units === "pixels" ? " px" : ""})
-                            </span>
-                          </span>
-                          <span className="font-mono">
-                            {formatScore(p3d, 4)}{" "}
-                            {comp && (
-                              <span className="text-ink-secondary">
-                                ({formatSignedDelta(comp.mean_difference, 4)}
-                                {cond.severity === "severe" &&
-                                comp.mean_relative_change_pct_patient_wise != null
-                                  ? `, ${formatSignedPercent(
-                                      comp.mean_relative_change_pct_patient_wise,
-                                      2
-                                    )}`
-                                  : ""}
-                                )
+                      return (
+                        <div key={cond.condition_id} className="space-y-1 py-2.5 first:pt-1 last:pb-0">
+                          <div className="flex items-baseline justify-between gap-2 text-xs font-medium text-ink">
+                            <span className="capitalize">
+                              {cond.severity}{" "}
+                              <span className="font-normal text-ink-secondary">
+                                ({profile.paramPrefix}={cond.param_value}
+                                {cond.units === "pixels" ? " px" : ""})
                               </span>
-                            )}
-                          </span>
-                        </div>
-                        {comp && (
-                          <div className="mt-0.5 flex flex-wrap justify-between gap-1 text-[10px] text-ink-secondary">
-                            <span className="font-mono">
-                              raw p={formatPValue(comp.paired_t_pvalue_raw)} · Holm-adj. p={formatPValue(comp.paired_t_pvalue_holm)}
                             </span>
-                            <span>{outcome?.shortLabel}</span>
+                            <span className="font-mono tabular-nums">
+                              {formatScore(p3d, 4)}{" "}
+                              {comp && (
+                                <span className="text-ink-secondary">
+                                  ({formatSignedDelta(comp.mean_difference, 4)}
+                                  {cond.severity === "severe" &&
+                                  comp.mean_relative_change_pct_patient_wise != null
+                                    ? `, ${formatSignedPercent(
+                                        comp.mean_relative_change_pct_patient_wise,
+                                        2
+                                      )}`
+                                    : ""}
+                                  )
+                                </span>
+                              )}
+                            </span>
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                          {comp && (
+                            <div className="flex flex-wrap justify-between gap-1 text-[11px] text-ink-secondary">
+                              <span className="font-mono">
+                                raw p={formatPValue(comp.paired_t_pvalue_raw)} · Holm-adj. p={formatPValue(comp.paired_t_pvalue_holm)}
+                              </span>
+                              <span>{outcome?.shortLabel}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
               {/* Level 3: Expandable Wilcoxon & Slice-Level context */}
-              <div className="mt-3 border-t border-border-subtle pt-2.5">
+              <div className="border-t border-border-subtle/60 pt-3.5">
                 <button
                   type="button"
                   onClick={() => setExpandedCardStats(isOpen ? null : profile.familyKey)}
                   aria-expanded={isOpen}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-accent transition-colors hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   {isOpen ? (
                     <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -236,12 +235,12 @@ export function RobustnessNarrativeSection({
                 </button>
 
                 {isOpen && (
-                  <div className="mt-2 space-y-1 text-[11px] text-ink-secondary">
+                  <div className="mt-3 space-y-1.5 text-[11px] leading-relaxed text-ink-secondary">
                     {conditions.map((cond) => {
                       const comp = cond.statistical_comparison_vs_clean;
                       const sliceDice = cond.slice_level?.mean_dice_foreground;
                       return (
-                        <div key={cond.condition_id} className="font-mono text-[10px]">
+                        <div key={cond.condition_id} className="font-mono">
                           {cond.severity}: Slice-level Dice (n=131 slices) = {formatScore(sliceDice, 4)}
                           {comp &&
                             ` · Wilcoxon raw p=${formatPValue(comp.wilcoxon_pvalue_raw)}, Holm p=${formatPValue(comp.wilcoxon_pvalue_holm)}`}
@@ -256,29 +255,29 @@ export function RobustnessNarrativeSection({
         })}
       </div>
 
-      {/* Real Clean vs Corrupted Visual MRI Comparison */}
-      <div className="rounded-card border border-border-subtle bg-surface p-5 space-y-3.5">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h3 className="text-base font-semibold text-ink">
+      {/* Prominent Clean vs Corrupted Visual MRI Comparison */}
+      <div className="space-y-6 rounded-2xl border border-border-subtle/85 bg-surface p-6 sm:p-8">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
+            <h3 className="text-[17px] font-semibold text-ink">
               Single-Slice Visual Example: Clean vs. Corrupted MRI ({REPRESENTATIVE_SLICE.patientId} · Slice {REPRESENTATIVE_SLICE.sliceIndex})
             </h3>
-            <p className="mt-0.5 text-xs text-ink-secondary">
+            <p className="max-w-2xl text-xs leading-relaxed text-ink-secondary">
               Side-by-side contour comparison on a single illustrative ED slice — single-slice behavior only, distinct from 15-patient and 131-slice cohort averages above.
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Representative corruption selector">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Representative corruption selector">
             {STRESS_PREVIEW_OPTIONS.map((opt) => (
               <button
                 key={opt.id}
                 type="button"
                 aria-pressed={selectedPreviewId === opt.id}
                 onClick={() => setSelectedPreviewId(opt.id)}
-                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   selectedPreviewId === opt.id
                     ? "border-accent bg-accent-subtle text-accent"
-                    : "border-border-subtle bg-surface-secondary/50 text-ink-secondary hover:text-ink"
+                    : "border-border-subtle bg-surface-secondary/40 text-ink-secondary hover:text-ink"
                 }`}
               >
                 {opt.label}
@@ -288,21 +287,21 @@ export function RobustnessNarrativeSection({
         </div>
 
         {!backendReady ? (
-          <div className="rounded-xl border border-border-subtle bg-surface-secondary/40 p-4 text-xs text-ink-secondary">
+          <div className="rounded-xl bg-surface-secondary/40 p-5 text-xs text-ink-secondary">
             Clean vs. corrupted MRI comparison requires the local FastAPI backend (`POST /api/v1/inference/segment`).
           </div>
         ) : cleanVisualQuery.isLoading || corruptVisualQuery.isLoading ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-busy="true">
-            <div className="h-64 animate-pulse rounded-xl bg-surface-secondary" />
-            <div className="h-64 animate-pulse rounded-xl bg-surface-secondary" />
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8" aria-busy="true">
+            <div className="h-72 animate-pulse rounded-2xl bg-surface-secondary" />
+            <div className="h-72 animate-pulse rounded-2xl bg-surface-secondary" />
           </div>
         ) : cleanVisualQuery.isError || corruptVisualQuery.isError || !cleanVisualQuery.data || !corruptVisualQuery.data ? (
-          <div className="rounded-xl border border-border-subtle bg-[var(--status-warning-bg)] p-4 text-xs text-status-warning">
+          <div className="rounded-xl bg-[var(--status-warning-bg)] p-5 text-xs text-status-warning">
             Could not load live representative MRI pair from the backend. Quantitative Phase 4 results remain displayed from canonical artifacts.
           </div>
         ) : (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
               <OverviewMriTile
                 title="Clean Reference MRI + Prediction"
                 badgeText={
@@ -311,6 +310,7 @@ export function RobustnessNarrativeSection({
                     : undefined
                 }
                 mode="overlay"
+                size="lg"
                 width={cleanVisualQuery.data.input_preview_model_space.width}
                 height={cleanVisualQuery.data.input_preview_model_space.height}
                 mriBase64={cleanVisualQuery.data.input_preview_model_space.png_base64}
@@ -336,6 +336,7 @@ export function RobustnessNarrativeSection({
                     : undefined
                 }
                 mode="overlay"
+                size="lg"
                 width={corruptVisualQuery.data.input_preview_model_space.width}
                 height={corruptVisualQuery.data.input_preview_model_space.height}
                 mriBase64={corruptVisualQuery.data.input_preview_model_space.png_base64}
@@ -357,24 +358,24 @@ export function RobustnessNarrativeSection({
             </div>
 
             {selectedPreviewId === "contrast_reduction" && (
-              <p className="rounded-lg border border-border-subtle bg-surface-secondary/40 px-3 py-2 text-[11px] text-ink-secondary">
-                <strong className="text-ink">Visual inspection note:</strong> Because display previews rescale each slice linearly to `[0, 255]` (`to_unit_interval`), contrast attenuation (`α=0.25`) is visually normalized out in the preview bitmap—illustrating the exact affine-invariance property behind the CLAHE confound—while the actual Z-score tensor range fed to the U-Net shrank 4× (`std = 0.250`) and degraded RV delineation (`0.873 → 0.369` on this slice).
+              <p className="border-l-2 border-border-subtle pl-4 text-xs leading-relaxed text-ink-secondary">
+                <span className="font-medium text-ink">Visual inspection note:</span> Because display previews rescale each slice linearly to `[0, 255]` (`to_unit_interval`), contrast attenuation (`α=0.25`) is visually normalized out in the preview bitmap—illustrating the exact affine-invariance property behind the CLAHE confound—while the actual Z-score tensor range fed to the U-Net shrank 4× (`std = 0.250`) and degraded RV delineation (`0.873 → 0.369` on this slice).
               </p>
             )}
           </div>
         )}
       </div>
 
-      {/* Zero-Based Phase 4 Chart (with verified Patient 3D error bars) */}
+      {/* Zero-Based Phase 4 Chart (with verified error bars) */}
       <PerformanceComparisonChart phase4={phase4} />
 
-      {/* Level 3: Expandable Full 10-Condition Phase 4 Table */}
-      <div className="rounded-card border border-border-subtle bg-surface p-4">
+      {/* Level 3: Quiet Expandable Full 10-Condition Phase 4 Table */}
+      <div className="space-y-4 pt-1">
         <button
           type="button"
           onClick={() => setShowFullPhase4Table((prev) => !prev)}
           aria-expanded={showFullPhase4Table}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-accent transition-colors hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {showFullPhase4Table ? (
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -385,7 +386,7 @@ export function RobustnessNarrativeSection({
         </button>
 
         {showFullPhase4Table && (
-          <div className="mt-4">
+          <div>
             <ExperimentOverviewTable experiments={experiments} lockedPhase={4} />
           </div>
         )}

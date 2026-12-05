@@ -151,47 +151,45 @@ export function KeyResearchFindingsSection({ phase4, phase5 }: KeyResearchFindin
     <section
       id="key-research-findings"
       aria-labelledby="key-findings-heading"
-      className="scroll-mt-20 space-y-4"
+      className="scroll-mt-28 space-y-8 border-t border-border-subtle/80 pt-12 sm:pt-14"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 id="key-findings-heading" className="text-[19px] font-semibold text-ink">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="space-y-1">
+          <h2 id="key-findings-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-[22px]">
             Key Research Findings
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
-            Primary scientific takeaways from Phase 4 stress evaluation (n={phase4.n_patients ?? 15}) and Phase 5 mitigation audit
+          <p className="text-sm text-ink-secondary">
+            Core findings from controlled degradation testing (n={phase4.n_patients ?? 15} patients) and intervention evaluation
           </p>
         </div>
-        <span className="text-xs font-mono text-ink-secondary">
+        <span className="font-mono text-xs text-ink-secondary">
           Patient-level pooled Dice baseline: {formatScore(clean, 4)} (n=15)
         </span>
       </div>
 
-      {/* Central Executive Synthesis */}
-      <div className="rounded-card border border-accent/40 bg-accent-subtle/35 p-4 text-sm leading-relaxed text-ink">
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
-          <div>
-            <div className="font-semibold text-ink">Central Study Outcome</div>
-            <p className="mt-1 text-sm text-ink">
-              The lightweight segmentation model responded differently to different image-quality variations. It remained comparatively stable under the tested Gaussian noise conditions, while image blurring and severe contrast reduction substantially affected segmentation performance. The evaluated mitigation techniques did not establish consistently reliable recovery. The apparent CLAHE-related recovery was explained by normalization behaviour rather than an independently established CLAHE benefit.
-            </p>
-          </div>
+      {/* Central Study Outcome — Calm Editorial Left-Accent Block */}
+      <div className="max-w-3xl border-l-2 border-accent pl-5 py-1">
+        <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+          <span>Central Study Outcome</span>
         </div>
+        <p className="mt-2 text-[15px] leading-[1.75] text-ink">
+          The lightweight segmentation model responded differently depending on how the image was degraded. It remained comparatively stable under tested Gaussian noise, whereas image blurring and severe contrast reduction substantially degraded cardiac boundary segmentation. None of the evaluated recovery interventions established consistent restoration, and the apparent CLAHE contrast benefit proved to come from intensity normalization rather than CLAHE itself.
+        </p>
       </div>
 
-      {/* Four Pillar Findings */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Four Spacious Open Editorial Findings (No Nested Card Boxes) */}
+      <div className="grid grid-cols-1 gap-x-12 gap-y-10 pt-2 md:grid-cols-2">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
             <article
               key={card.id}
-              className="flex flex-col justify-between rounded-card border border-border-subtle bg-surface p-4"
+              className="flex flex-col justify-between space-y-4 border-t border-border-subtle pt-6"
             >
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-accent">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     {card.tag}
                   </span>
@@ -200,15 +198,15 @@ export function KeyResearchFindingsSection({ phase4, phase5 }: KeyResearchFindin
                   </StatusBadge>
                 </div>
 
-                <h3 className="text-base font-semibold text-ink">{card.title}</h3>
-                <p className="text-xs leading-relaxed text-ink">{card.narrative}</p>
-                <p className="rounded-lg border border-border-subtle bg-surface-secondary/40 px-3 py-2 text-[11px] leading-relaxed text-ink-secondary">
-                  <span className="font-semibold text-ink">Boundary / Caveat: </span>
+                <h3 className="text-[17px] font-semibold leading-snug text-ink">{card.title}</h3>
+                <p className="max-w-[54ch] text-sm leading-[1.7] text-ink-secondary">{card.narrative}</p>
+                <p className="text-xs leading-relaxed text-ink-secondary">
+                  <span className="font-medium text-ink">Note: </span>
                   {card.caution}
                 </p>
               </div>
 
-              <div className="mt-3 border-t border-border-subtle pt-2.5 font-mono text-[11px] text-ink-secondary">
+              <div className="border-t border-border-subtle/60 pt-3 font-mono text-xs leading-relaxed text-ink">
                 {card.evidence}
               </div>
             </article>

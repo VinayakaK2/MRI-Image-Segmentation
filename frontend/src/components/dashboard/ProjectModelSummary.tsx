@@ -20,13 +20,13 @@ export function ProjectModelSummary({ overview }: ProjectModelSummaryProps) {
   const pathologyEntries = Object.entries(dataset.pathology_distribution_test);
 
   return (
-    <section aria-labelledby="project-summary-heading" className="rounded-card border border-border-subtle bg-surface p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="project-summary-heading" className="text-[18px] font-semibold text-ink">
+    <section aria-labelledby="project-summary-heading" className="rounded-2xl border border-border-subtle/80 bg-surface p-6 sm:p-7">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <h2 id="project-summary-heading" className="text-base font-semibold text-ink">
             Project &amp; Model Summary
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <p className="text-xs text-ink-secondary">
             {overview.project_title}
           </p>
         </div>
@@ -35,10 +35,10 @@ export function ProjectModelSummary({ overview }: ProjectModelSummaryProps) {
         </StatusBadge>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-8 border-t border-border-subtle/60 pt-5 md:grid-cols-2 xl:grid-cols-4">
         {/* Architecture & Input */}
-        <div className="rounded-xl border border-border-subtle bg-surface-secondary/50 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+        <div className="space-y-2.5">
+          <div className="text-xs font-medium text-ink-secondary">
             Model Architecture
           </div>
           <dl className="mt-2.5 space-y-1.5 text-sm">
@@ -66,8 +66,8 @@ export function ProjectModelSummary({ overview }: ProjectModelSummaryProps) {
         </div>
 
         {/* Canonical Checkpoint */}
-        <div className="rounded-xl border border-border-subtle bg-surface-secondary/50 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+        <div className="space-y-2.5">
+          <div className="text-xs font-medium text-ink-secondary">
             Canonical Checkpoint
           </div>
           {canonical ? (
@@ -104,8 +104,8 @@ export function ProjectModelSummary({ overview }: ProjectModelSummaryProps) {
         </div>
 
         {/* Dataset & Test Split */}
-        <div className="rounded-xl border border-border-subtle bg-surface-secondary/50 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+        <div className="space-y-2.5">
+          <div className="text-xs font-medium text-ink-secondary">
             Dataset &amp; Evaluation Cohort
           </div>
           <dl className="mt-2.5 space-y-1.5 text-sm">
@@ -133,12 +133,12 @@ export function ProjectModelSummary({ overview }: ProjectModelSummaryProps) {
         </div>
 
         {/* Theme-Invariant Output Classes */}
-        <div className="rounded-xl border border-border-subtle bg-surface-secondary/50 p-4">
+        <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+            <span className="text-xs font-medium text-ink-secondary">
               Output Classes ({model.out_channels})
             </span>
-            <span className="text-[10px] text-ink-secondary">Theme-invariant</span>
+            <span className="text-[11px] text-ink-secondary">Theme-invariant</span>
           </div>
           <ul className="mt-2.5 space-y-2">
             {ANATOMICAL_CLASS_SPEC.map((cls) => (

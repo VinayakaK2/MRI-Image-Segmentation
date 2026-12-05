@@ -19,38 +19,38 @@ const NOT_ESTABLISHED = [
   "Generalization beyond the held-out ACDC End-Diastole test cohort (n=15), single 2D U-Net architecture, and three tested synthetic perturbation families.",
 ];
 
-/** Section 7: Final Research Conclusion, Explicit Limitations, and Secondary Workspace Links. */
+/** Section 7: Open Editorial Final Research Conclusion, Explicit Limitations, and Workspace Link. */
 export function ResearchConclusionSection() {
   return (
     <section
       id="conclusion-limitations"
       aria-labelledby="conclusion-heading"
-      className="scroll-mt-20 space-y-4"
+      className="scroll-mt-28 space-y-10 border-t border-border-subtle/80 pt-12 sm:pt-14"
     >
-      <div>
-        <h2 id="conclusion-heading" className="text-[18px] font-semibold text-ink">
+      <div className="max-w-3xl space-y-1.5">
+        <h2 id="conclusion-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-[22px]">
           Final Research Conclusion &amp; Limitations
         </h2>
-        <p className="mt-0.5 text-xs text-ink-secondary">
+        <p className="text-sm text-ink-secondary">
           Clear distinction between empirically supported findings and unverified clinical or methodological claims
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-12">
         {/* What the Study Established */}
-        <article className="rounded-card border border-border-subtle bg-surface p-5 space-y-3">
+        <article className="space-y-5 border-t border-border-subtle pt-6">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-ink">
+            <h3 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
               <CheckCircle2 className="h-4 w-4 text-status-success" aria-hidden="true" />
               <span>What This Study Established</span>
             </h3>
             <StatusBadge tone="success">Evidence-Backed</StatusBadge>
           </div>
 
-          <ul className="space-y-2 text-xs leading-relaxed text-ink-secondary">
+          <ul className="space-y-3.5 text-[13.5px] leading-[1.7] text-ink-secondary">
             {ESTABLISHED_FINDINGS.map((item) => (
-              <li key={item} className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-status-success" aria-hidden="true" />
+              <li key={item} className="flex items-start gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-status-success" aria-hidden="true" />
                 <span>{item}</span>
               </li>
             ))}
@@ -58,19 +58,19 @@ export function ResearchConclusionSection() {
         </article>
 
         {/* What the Study Did NOT Establish */}
-        <article className="rounded-card border border-border-subtle bg-surface p-5 space-y-3">
+        <article className="space-y-5 border-t border-border-subtle pt-6">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-ink">
+            <h3 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
               <ShieldOff className="h-4 w-4 text-status-warning" aria-hidden="true" />
               <span>What This Study Did NOT Establish (Limitations)</span>
             </h3>
             <StatusBadge tone="warning">Scope Boundaries</StatusBadge>
           </div>
 
-          <ul className="space-y-2 text-xs leading-relaxed text-ink-secondary">
+          <ul className="space-y-3.5 text-[13.5px] leading-[1.7] text-ink-secondary">
             {NOT_ESTABLISHED.map((item) => (
-              <li key={item} className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-status-warning" aria-hidden="true" />
+              <li key={item} className="flex items-start gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-status-warning" aria-hidden="true" />
                 <span>{item}</span>
               </li>
             ))}
@@ -78,17 +78,17 @@ export function ResearchConclusionSection() {
         </article>
       </div>
 
-      {/* Compact Secondary Workspace Link */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-4 py-3 text-xs">
+      {/* Quiet Editorial Workspace Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle/75 pt-6 text-sm">
         <div className="flex items-center gap-2.5 text-ink-secondary">
-          <Activity className="h-4 w-4 text-accent" aria-hidden="true" />
+          <Activity className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
           <span>
-            Want to examine individual ACDC slices, preprocessing intermediates, and live blur/contrast contours side-by-side?
+            Examine individual ACDC slices, preprocessing intermediates, and live contours interactively.
           </span>
         </div>
         <Link
           to="/segmentation"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 font-semibold text-white transition-colors hover:bg-accent-hover dark:text-slate-950"
+          className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-accent-hover dark:text-slate-950"
         >
           <span>Open Segmentation Workspace</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -77,6 +77,18 @@ function buildFamilyNarrative(fam: Phase5FamilyGroup): FamilyNarrative {
   };
 }
 
+function formatShortConditionLabel(severity: string, family: string): string {
+  const familyShort =
+    family === "contrast_reduction"
+      ? "contrast"
+      : family === "gaussian_blur"
+        ? "blur"
+        : family === "gaussian_noise"
+          ? "noise"
+          : family.replace(/_/g, " ");
+  return `${severity} ${familyShort}`;
+}
+
 /** Section 6: Doctor-first Phase 5 Mitigation narrative with prominent CLAHE confound disclosure & Level-3 table. */
 export function MitigationNarrativeSection({ experiments }: MitigationNarrativeSectionProps) {
   const [showAllHypotheses, setShowAllHypotheses] = useState(false);
@@ -103,80 +115,80 @@ export function MitigationNarrativeSection({ experiments }: MitigationNarrativeS
     <section
       id="mitigation-experiments"
       aria-labelledby="mitigation-section-heading"
-      className="scroll-mt-20 space-y-4"
+      className="scroll-mt-28 space-y-10 border-t border-border-subtle/80 pt-12 sm:pt-14"
     >
-      <div>
-        <h2 id="mitigation-section-heading" className="text-[18px] font-semibold text-ink">
+      <div className="max-w-3xl space-y-2">
+        <h2 id="mitigation-section-heading" className="text-xl font-semibold tracking-tight text-ink sm:text-[22px]">
           Mitigation Experiments &amp; Normalization Audit (Phase 5)
         </h2>
-        <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+        <p className="max-w-[66ch] text-sm leading-[1.7] text-ink-secondary">
           Four candidate preprocessing and contour-cleanup strategies were tested across{" "}
-          <strong className="text-ink">15 patients</strong> (df=14) to determine whether degraded segmentation could be restored reliably. Within each treatment group, Holm-Bonferroni correction adjusted p-values locally across its planned tests ({phase5.total_primary_hypotheses} total comparisons across 4 families). None of the tested strategies established reliable standalone recovery.
+          <span className="font-medium text-ink">15 patients</span> (df=14) to determine whether degraded segmentation could be restored reliably. Within each treatment group, Holm-Bonferroni correction adjusted p-values locally across its planned tests ({phase5.total_primary_hypotheses} total comparisons across 4 families). None of the tested strategies established reliable standalone recovery.
         </p>
       </div>
 
-      {/* Prominent CLAHE Causal Attribution & Normalization Invariance Note */}
+      {/* Calm, High-Clarity CLAHE Causal Attribution Panel (No nested card boxes) */}
       {causal && (
-        <div className="rounded-card border border-status-warning/50 bg-[var(--status-warning-bg)]/45 p-4 space-y-3">
-          <div className="flex items-start gap-3">
+        <div className="space-y-6 rounded-2xl border border-border-subtle/85 border-l-4 border-l-status-warning bg-surface p-6 sm:p-8">
+          <div className="flex items-start gap-3.5">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-status-warning" aria-hidden="true" />
-            <div className="space-y-1.5 text-xs leading-relaxed text-ink">
-              <div className="font-semibold text-ink">
+            <div className="max-w-[68ch] space-y-2">
+              <div className="text-base font-semibold text-ink">
                 Critical Forensic Finding: Apparent CLAHE Recovery Was Explained by Normalization Behaviour
               </div>
-              <p className="text-ink-secondary">
-                Apparent CLAHE recovery under severe contrast reduction <strong className="text-ink">cannot be attributed to CLAHE itself</strong>. Because unit-interval min-max and Z-score normalization cancel linear contrast attenuation (max tensor |diff| ={" "}
-                <span className="font-mono">
+              <p className="text-sm leading-[1.7] text-ink-secondary">
+                Apparent CLAHE recovery under severe contrast reduction <span className="font-medium text-ink">cannot be attributed to CLAHE itself</span>. Because unit-interval min-max and Z-score normalization cancel linear contrast attenuation (max tensor |diff| ={" "}
+                <span className="font-mono text-xs text-ink">
                   {claheAudit?.stage_C_vs_D_unit_interval?.max_absolute_difference.toExponential(2) ?? "2.38e-7"}
                 </span>
                 ), Z-score normalization alone recovered more Dice than CLAHE—leaving CLAHE with a net{" "}
-                <strong className="text-ink">
+                <span className="font-semibold text-ink">
                   {formatSignedDelta(causal.clahe_net_effect_relative_to_zscore_alone, 4)} Dice penalty
-                </strong>
+                </span>
                 .
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-border-subtle bg-surface/90 p-3 text-xs">
-              <div className="text-[11px] text-ink-secondary">Severe Contrast (Unmitigated)</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-ink">
+          <div className="grid grid-cols-1 gap-y-5 border-t border-border-subtle/60 pt-5 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-border-subtle/60">
+            <div className="space-y-1 lg:pr-6">
+              <div className="text-xs text-ink-secondary">Severe Contrast (Unmitigated)</div>
+              <div className="font-mono text-xl font-semibold text-ink tabular-nums">
                 Dice {formatScore(causal.severe_unmitigated_dice, 4)}
               </div>
-              <div className="text-[10px] text-ink-secondary">Patient-level pooled (n=15)</div>
+              <div className="text-xs text-ink-secondary">Patient-level pooled (n=15)</div>
             </div>
-            <div className="rounded-xl border border-border-subtle bg-surface/90 p-3 text-xs">
-              <div className="text-[11px] text-ink-secondary">CLAHE-Reported Improvement</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-ink">
+            <div className="space-y-1 lg:px-6">
+              <div className="text-xs text-ink-secondary">CLAHE-Reported Improvement</div>
+              <div className="font-mono text-xl font-semibold text-ink tabular-nums">
                 {formatSignedDelta(causal.clahe_reported_rescue, 4)}
               </div>
-              <div className="text-[10px] text-ink-secondary">
+              <div className="text-xs text-ink-secondary">
                 To {formatScore(causal.severe_unmitigated_dice + causal.clahe_reported_rescue, 4)} Dice
               </div>
             </div>
-            <div className="rounded-xl border border-border-subtle bg-surface/90 p-3 text-xs">
-              <div className="text-[11px] text-ink-secondary">Z-Score Normalization Alone</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-ink">
+            <div className="space-y-1 lg:px-6">
+              <div className="text-xs text-ink-secondary">Z-Score Normalization Alone</div>
+              <div className="font-mono text-xl font-semibold text-ink tabular-nums">
                 {formatSignedDelta(causal.zscore_alone_rescue, 4)}
               </div>
-              <div className="text-[10px] text-ink-secondary">
+              <div className="text-xs text-ink-secondary">
                 Restores clean {formatScore(causal.clean_baseline_dice, 4)}
               </div>
             </div>
-            <div className="rounded-xl border border-status-warning/50 bg-surface/90 p-3 text-xs">
-              <div className="text-[11px] text-ink-secondary">Independent Net CLAHE Effect</div>
-              <div className="mt-0.5 font-mono text-lg font-semibold text-status-warning">
+            <div className="space-y-1 lg:pl-6">
+              <div className="text-xs text-ink-secondary">Independent Net CLAHE Effect</div>
+              <div className="font-mono text-xl font-semibold text-status-warning tabular-nums">
                 {formatSignedDelta(causal.clahe_net_effect_relative_to_zscore_alone, 4)}
               </div>
-              <div className="text-[10px] text-ink-secondary">Dice penalty vs. Z-score alone</div>
+              <div className="text-xs text-ink-secondary">Dice penalty vs. Z-score alone</div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Four Intervention Family Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* Four Intervention Family Panels (Clean Open Metric Dividers, Zero Nested Boxes) */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {phase5.families.map((fam) => {
           const narrative = buildFamilyNarrative(fam);
           const bestHyp = fam.hypotheses.reduce((best, curr) =>
@@ -186,12 +198,12 @@ export function MitigationNarrativeSection({ experiments }: MitigationNarrativeS
           return (
             <article
               key={fam.family_id}
-              className="flex flex-col justify-between rounded-card border border-border-subtle bg-surface p-4"
+              className="flex flex-col justify-between space-y-5 rounded-2xl border border-border-subtle/85 bg-surface p-6 sm:p-7"
             >
-              <div className="space-y-2.5">
-                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink">{fam.family_name}</h3>
+              <div className="space-y-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-0.5">
+                    <h3 className="text-[16px] font-semibold text-ink">{fam.family_name}</h3>
                     <p className="text-xs text-ink-secondary">{fam.intervention_arm}</p>
                   </div>
                   <StatusBadge tone={narrative.tone} wrap>
@@ -199,48 +211,49 @@ export function MitigationNarrativeSection({ experiments }: MitigationNarrativeS
                   </StatusBadge>
                 </div>
 
-                {/* Level 1: Clinical / Image-Processing Purpose */}
-                <p className="text-xs leading-relaxed text-ink-secondary">
-                  <strong className="text-ink">Purpose: </strong>
+                <p className="text-[13.5px] leading-[1.65] text-ink-secondary">
+                  <span className="font-medium text-ink">Purpose: </span>
                   {narrative.purpose}
                 </p>
 
-                {/* Level 2: Supporting Metrics (Best Condition in Family) */}
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-border-subtle bg-surface-secondary/40 p-3 text-xs sm:grid-cols-4">
+                {/* Open Hairline-Bounded Metrics Strip */}
+                <div className="grid grid-cols-2 gap-4 border-y border-border-subtle/60 py-3.5 text-xs sm:grid-cols-4">
                   <div>
-                    <div className="text-[10px] text-ink-secondary">Best Condition</div>
-                    <div className="mt-0.5 truncate font-mono text-[11px] font-semibold text-ink" title={bestHyp.condition_id}>
-                      {bestHyp.severity} ({bestHyp.condition_family.replace("_", " ")})
+                    <div className="text-[11px] text-ink-secondary">Best Condition</div>
+                    <div className="mt-1 font-mono text-xs font-medium text-ink" title={bestHyp.condition_id}>
+                      {formatShortConditionLabel(bestHyp.severity, bestHyp.condition_family)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-ink-secondary">Reported Δ (Patient)</div>
-                    <div className="mt-0.5 font-mono font-semibold text-ink">
+                    <div className="text-[11px] text-ink-secondary">Reported Δ (Patient)</div>
+                    <div className="mt-1 font-mono text-sm font-semibold text-ink tabular-nums">
                       {formatSignedDelta(bestHyp.mean_difference, 4)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-ink-secondary">Raw p (t-test)</div>
-                    <div className="mt-0.5 font-mono font-semibold text-ink">
+                    <div className="text-[11px] text-ink-secondary">Raw p (t-test)</div>
+                    <div className="mt-1 font-mono text-sm font-medium text-ink tabular-nums">
                       {formatPValue(bestHyp.paired_t_pvalue_raw)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-ink-secondary">Holm-adj. p (m={fam.hypothesis_count_m})</div>
-                    <div className="mt-0.5 font-mono font-semibold text-ink">
+                    <div className="text-[11px] text-ink-secondary">Holm-adj. p (m={fam.hypothesis_count_m})</div>
+                    <div className="mt-1 font-mono text-sm font-medium text-ink tabular-nums">
                       {formatPValue(bestHyp.paired_t_pvalue_holm)}
                     </div>
                   </div>
                 </div>
 
-                <p className="text-xs leading-relaxed text-ink">{narrative.conclusion}</p>
-                <p className="text-[11px] leading-relaxed text-ink-secondary">
-                  <strong className="text-ink">Limit: </strong>
-                  {narrative.cannotConclude}
-                </p>
+                <div className="space-y-2">
+                  <p className="text-[13.5px] leading-[1.65] text-ink">{narrative.conclusion}</p>
+                  <p className="text-xs leading-relaxed text-ink-secondary">
+                    <span className="font-medium text-ink">Limit: </span>
+                    {narrative.cannotConclude}
+                  </p>
+                </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap justify-between gap-2 border-t border-border-subtle pt-2 text-[11px] text-ink-secondary">
+              <div className="flex flex-wrap justify-between gap-2 border-t border-border-subtle/60 pt-3 text-xs text-ink-secondary">
                 <span>Family-local scope: {fam.correction_scope}</span>
                 <span className="font-mono">
                   95% CI {formatConfidenceInterval(bestHyp.ci_95_lower, bestHyp.ci_95_upper, 4)}
@@ -251,13 +264,13 @@ export function MitigationNarrativeSection({ experiments }: MitigationNarrativeS
         })}
       </div>
 
-      {/* Level 3: Expandable Full 19-Hypothesis Statistical Table */}
-      <div className="rounded-card border border-border-subtle bg-surface p-4">
+      {/* Level 3: Quiet Expandable Full 19-Hypothesis Statistical Table */}
+      <div className="space-y-4 pt-1">
         <button
           type="button"
           onClick={() => setShowAllHypotheses((prev) => !prev)}
           aria-expanded={showAllHypotheses}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-accent transition-colors hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {showAllHypotheses ? (
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
@@ -270,7 +283,7 @@ export function MitigationNarrativeSection({ experiments }: MitigationNarrativeS
         </button>
 
         {showAllHypotheses && (
-          <div className="mt-4">
+          <div>
             <ExperimentOverviewTable experiments={experiments} lockedPhase={5} />
           </div>
         )}

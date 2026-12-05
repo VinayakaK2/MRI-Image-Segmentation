@@ -57,14 +57,14 @@ export function ExperimentOverviewTable({
     <section
       id={lockedPhase ? undefined : "experiment-overview"}
       aria-labelledby="experiment-overview-heading"
-      className="scroll-mt-20 rounded-card border border-border-subtle bg-surface p-5"
+      className="scroll-mt-28 rounded-2xl border border-border-subtle/85 bg-surface p-6 sm:p-7"
     >
-      <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 id="experiment-overview-heading" className="text-[18px] font-semibold text-ink">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h2 id="experiment-overview-heading" className="text-[17px] font-semibold text-ink">
             Research Experiment Overview
           </h2>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <p className="text-xs leading-relaxed text-ink-secondary">
             Primary paired Student&apos;s t-test (n=15, df=14) with family-local Holm correction; click any row for raw/adjusted p-values, Wilcoxon sensitivity, and 95% CI
           </p>
         </div>

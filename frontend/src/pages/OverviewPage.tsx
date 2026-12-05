@@ -41,11 +41,11 @@ export function OverviewPage() {
   );
 
   return (
-    <div className="space-y-6">
-      {/* Compact Page Title */}
+    <div className="mx-auto max-w-[1060px] space-y-12 pb-16 pt-1 sm:space-y-16">
+      {/* Editorial Header */}
       <OverviewHeader overview={overviewQuery.data} />
 
-      {/* Sticky 7-Section Story Navigation */}
+      {/* Sticky 7-Section Anchor Bar (direct child of full page container so sticky stays pinned) */}
       <OverviewSectionNav />
 
       {/* Section 1: Research Introduction & Scope */}
@@ -76,7 +76,7 @@ export function OverviewPage() {
         <div
           aria-busy="true"
           aria-label="Loading Phase 4 and Phase 5 research findings"
-          className="h-72 animate-pulse rounded-card border border-border-subtle bg-surface"
+          className="h-72 animate-pulse rounded-2xl border border-border-subtle bg-surface"
         />
       ) : experimentsQuery.isError || !experimentsQuery.data ? (
         <ErrorStatePanel
@@ -102,7 +102,7 @@ export function OverviewPage() {
         <CardiacAnatomyShowcaseSection backendReady={backendReady} />
       )}
 
-      {/* Section 4: Clean-Test Baseline (Separated Patient 3D vs Slice 2D) */}
+      {/* Section 4: Clean-Test Baseline (Patient-level pooled vs Slice-level) */}
       {overviewQuery.data && (
         <CleanBaselineSection
           overview={overviewQuery.data}

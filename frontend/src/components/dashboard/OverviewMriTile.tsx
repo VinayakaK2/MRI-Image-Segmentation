@@ -15,9 +15,10 @@ interface OverviewMriTileProps {
   maskBase64?: string | null;
   mode: "mri" | "mask" | "overlay";
   badgeText?: string;
+  size?: "md" | "lg";
 }
 
-/** Aspect-ratio-preserving medical canvas tile using theme-invariant ACDC anatomical colors. */
+/** Spacious, aspect-ratio-preserving medical canvas panel using theme-invariant ACDC anatomical colors. */
 export function OverviewMriTile({
   title,
   subtitle,
@@ -27,6 +28,7 @@ export function OverviewMriTile({
   maskBase64 = null,
   mode,
   badgeText,
+  size = "md",
 }: OverviewMriTileProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -65,16 +67,21 @@ export function OverviewMriTile({
     };
   }, [width, height, mriBase64, maskBase64, mode]);
 
+  const stageHeight =
+    size === "lg" ? "h-64 sm:h-72 lg:h-80" : "h-56 sm:h-64 lg:h-72";
+
   return (
-    <figure className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface">
-      <div className="flex items-center justify-between gap-2 border-b border-border-subtle bg-surface-secondary/50 px-3 py-2 text-xs">
-        <span className="font-semibold text-ink">{title}</span>
+    <figure className="flex flex-col space-y-3">
+      <div className="flex items-baseline justify-between gap-3 px-0.5">
+        <span className="text-sm font-medium text-ink">{title}</span>
         {badgeText && (
-          <span className="font-mono text-[11px] text-ink-secondary">{badgeText}</span>
+          <span className="font-mono text-xs text-ink-secondary">{badgeText}</span>
         )}
       </div>
 
-      <div className="flex h-52 items-center justify-center bg-[var(--mri-canvas-bg)] p-2">
+      <div
+        className={`flex ${stageHeight} items-center justify-center overflow-hidden rounded-2xl border border-border-subtle/70 bg-[var(--mri-canvas-bg)] p-3`}
+      >
         <canvas
           ref={canvasRef}
           width={width}
@@ -94,7 +101,7 @@ export function OverviewMriTile({
         )}
       </div>
 
-      <figcaption className="px-3 py-2 text-[11px] leading-snug text-ink-secondary">
+      <figcaption className="px-0.5 text-xs leading-relaxed text-ink-secondary">
         {subtitle}
       </figcaption>
     </figure>
