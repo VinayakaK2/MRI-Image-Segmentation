@@ -104,10 +104,10 @@ function SingleCanvasPane({
   }, [width, height, mriImg, primaryMask, secondaryGtMask, renderMode, opacity, classVisibility]);
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-[var(--mri-canvas-bg)]">
-      <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5 text-[11px] text-slate-300">
+    <div className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle/80 bg-[var(--mri-canvas-bg)]">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-xs text-slate-300">
         <span className="font-medium">{title}</span>
-        <span className="font-mono text-slate-400">
+        <span className="font-mono text-[11px] text-slate-400">
           {width} × {height} px
         </span>
       </div>
@@ -123,7 +123,7 @@ function SingleCanvasPane({
           e.preventDefault();
           onWheelZoom(e.deltaY);
         }}
-        className={`relative flex min-h-[280px] flex-1 select-none items-center justify-center overflow-hidden p-3 sm:min-h-[340px] ${
+        className={`relative flex h-[320px] select-none items-center justify-center overflow-hidden p-3 sm:h-[420px] lg:h-[460px] ${
           isDragging ? "cursor-grabbing" : "cursor-grab"
         }`}
         style={{ touchAction: "none" }}
@@ -134,7 +134,7 @@ function SingleCanvasPane({
             transformOrigin: "center center",
             aspectRatio: `${width} / ${height}`,
           }}
-          className={`relative max-h-[420px] max-w-full ${
+          className={`relative h-full max-h-full max-w-full ${
             isDragging ? "" : "transition-transform duration-150 ease-out"
           }`}
         >
@@ -143,7 +143,7 @@ function SingleCanvasPane({
             width={width}
             height={height}
             data-testid={`medical-canvas-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
-            className="block h-full w-full max-h-[420px] object-contain"
+            className="block h-full w-full object-contain"
             style={{
               aspectRatio: `${width} / ${height}`,
               imageRendering: transform.zoom >= 1.5 ? "pixelated" : "auto",
@@ -305,27 +305,29 @@ export function MedicalImageViewer({
               : "MRI + Segmentation Overlay";
 
   return (
-    <div className="space-y-3">
-      {/* Interactive Viewport Toolbar */}
+    <div className="space-y-4">
+      {/* Unified Interactive Viewport Toolbar */}
       {showControls && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-secondary/50 px-3 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border-subtle/70 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={handleZoomOut}
               aria-label="Zoom out"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2 text-ink hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Zoom out"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-ink transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-            <span className="min-w-[48px] text-center font-mono text-[11px] font-medium text-ink">
+            <span className="min-w-[48px] text-center font-mono text-xs font-medium text-ink tabular-nums">
               {Math.round(transform.zoom * 100)}%
             </span>
             <button
               type="button"
               onClick={handleZoomIn}
               aria-label="Zoom in"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2 text-ink hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Zoom in"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-ink transition-colors hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -333,12 +335,13 @@ export function MedicalImageViewer({
               type="button"
               onClick={handleFit}
               aria-label="Fit to screen"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-[11px] font-medium text-ink-secondary hover:border-accent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Fit image to viewer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-accent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               {transform.zoom === 1 ? (
-                <Maximize2 className="h-3 w-3" aria-hidden="true" />
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
-                <Minimize2 className="h-3 w-3" aria-hidden="true" />
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <span>Fit</span>
             </button>
@@ -346,16 +349,17 @@ export function MedicalImageViewer({
               type="button"
               onClick={handleReset}
               aria-label="Reset view"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-[11px] font-medium text-ink-secondary hover:border-accent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              title="Reset zoom and pan"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-accent hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-4">
             {onOpacityChange && mode !== "original" && mode !== "mask" && mode !== "classwise" && (
-              <label className="flex items-center gap-2 text-[11px] text-ink-secondary">
+              <label className="flex items-center gap-2.5 text-xs text-ink-secondary">
                 <span>Overlay Opacity</span>
                 <input
                   type="range"
@@ -367,48 +371,15 @@ export function MedicalImageViewer({
                   aria-label="Overlay opacity"
                   className="h-1.5 w-24 cursor-pointer accent-[var(--accent)]"
                 />
-                <span className="w-8 text-right font-mono text-ink">
+                <span className="w-9 text-right font-mono text-ink tabular-nums">
                   {Math.round(opacity * 100)}%
                 </span>
               </label>
             )}
-            <span className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
+            <span className="font-mono text-[11px] text-ink-secondary">
               {spaceLabel}
             </span>
           </div>
-        </div>
-      )}
-
-      {/* Class Visibility Toggles */}
-      {onToggleClass && mode !== "original" && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[11px] font-medium text-ink-secondary">Anatomical Classes:</span>
-          {ANATOMICAL_CLASS_SPEC.map((cls) => {
-            const clsId = cls.id as 0 | 1 | 2 | 3;
-            const visible = classVisibility[clsId];
-            return (
-              <button
-                key={cls.id}
-                type="button"
-                aria-pressed={visible}
-                onClick={() => onToggleClass(clsId)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  visible
-                    ? "border-border-subtle bg-surface text-ink shadow-sm"
-                    : "border-border-subtle/60 bg-surface-secondary/40 text-ink-secondary opacity-60"
-                }`}
-              >
-                <span
-                  className="inline-block h-2.5 w-2.5 rounded-sm border border-white/25"
-                  style={{ backgroundColor: cls.cssVar }}
-                  aria-hidden="true"
-                />
-                <span>
-                  {cls.id}: {cls.code}
-                </span>
-              </button>
-            );
-          })}
         </div>
       )}
 
@@ -417,17 +388,17 @@ export function MedicalImageViewer({
         <div
           aria-busy="true"
           aria-label="Loading MRI image canvas"
-          className="flex min-h-[340px] items-center justify-center rounded-xl border border-border-subtle bg-[var(--mri-canvas-bg)] p-6 text-xs text-slate-400"
+          className="flex h-[340px] items-center justify-center rounded-2xl border border-border-subtle bg-[var(--mri-canvas-bg)] p-6 text-xs text-slate-400 sm:h-[440px]"
         >
           <div className="flex flex-col items-center gap-3">
-            <div className="h-24 w-24 animate-pulse rounded-lg bg-slate-800/70" />
-            <span>Loading real source slice from ACDC volume…</span>
+            <div className="h-24 w-24 animate-pulse rounded-xl bg-slate-800/70" />
+            <span>Loading source MRI slice from ACDC volume…</span>
           </div>
         </div>
       ) : mode === "pred_vs_gt" ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           <SingleCanvasPane
-            title="Ground Truth (256×256 Model Space)"
+            title="Reference Ground Truth (256×256 Model Space)"
             width={width}
             height={height}
             mriImg={mriImg}
@@ -444,7 +415,7 @@ export function MedicalImageViewer({
             fallbackPngBase64={mriBase64}
           />
           <SingleCanvasPane
-            title="Predicted Overlay (256×256 Model Space)"
+            title="Model Prediction Overlay (256×256 Model Space)"
             width={width}
             height={height}
             mriImg={mriImg}
@@ -482,30 +453,71 @@ export function MedicalImageViewer({
         />
       )}
 
-      {/* Difference Legend when in GT Difference View */}
-      {mode === "difference" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface-secondary/50 px-3 py-2 text-[11px] text-ink-secondary">
-          <div className="flex flex-wrap items-center gap-3">
-            <span>Agreement: class color (RV/MYO/LV)</span>
+      {/* Calm Anatomical Class Legend & Visibility Toggles */}
+      <div className="flex flex-col gap-3 border-t border-border-subtle/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="mr-1 font-medium text-ink-secondary">
+            {onToggleClass && mode !== "original" ? "Show / Hide Anatomy:" : "Anatomical Classes:"}
+          </span>
+          {ANATOMICAL_CLASS_SPEC.map((cls) => {
+            const clsId = cls.id as 0 | 1 | 2 | 3;
+            const visible = classVisibility[clsId];
+            if (!onToggleClass || mode === "original") {
+              return (
+                <span key={cls.id} className="inline-flex items-center gap-1.5 px-2 py-1 text-xs text-ink-secondary">
+                  <span
+                    className="inline-block h-2.5 w-2.5 rounded-sm border border-white/25"
+                    style={{ backgroundColor: cls.cssVar }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {cls.id}: {cls.label}
+                  </span>
+                </span>
+              );
+            }
+            return (
+              <button
+                key={cls.id}
+                type="button"
+                aria-pressed={visible}
+                onClick={() => onToggleClass(clsId)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  visible
+                    ? "border-border-subtle bg-surface text-ink shadow-sm"
+                    : "border-border-subtle/50 bg-surface-secondary/30 text-ink-secondary opacity-55"
+                }`}
+              >
+                <span
+                  className="inline-block h-2.5 w-2.5 rounded-sm border border-white/25"
+                  style={{ backgroundColor: cls.cssVar }}
+                  aria-hidden="true"
+                />
+                <span>
+                  {cls.id}: {cls.code}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Difference Agreement Strip when in Difference View */}
+        {mode === "difference" && (
+          <div className="flex flex-wrap items-center gap-3 text-xs text-ink-secondary">
+            <span>Exact match: {diffCounts ? `${diffCounts.truePositivePixels} px` : "—"}</span>
             <span className="inline-flex items-center gap-1.5 text-ink">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#f59e0b]" aria-hidden="true" />
-              False Positive ({diffCounts ? diffCounts.falsePositivePixels : "—"} px)
+              Extra Predicted ({diffCounts ? diffCounts.falsePositivePixels : "—"} px)
             </span>
             <span className="inline-flex items-center gap-1.5 text-ink">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#ec4899]" aria-hidden="true" />
-              False Negative ({diffCounts ? diffCounts.falseNegativePixels : "—"} px)
+              Missed Reference ({diffCounts ? diffCounts.falseNegativePixels : "—"} px)
             </span>
-            {diffCounts && (
-              <span className="font-mono text-ink">
-                TP: {diffCounts.truePositivePixels} px
-              </span>
-            )}
           </div>
-          <span>Aligned in 256×256 standardized space</span>
-        </div>
-      )}
+        )}
+      </div>
 
-      {caption && <p className="text-[11px] leading-relaxed text-ink-secondary">{caption}</p>}
+      {caption && <p className="text-xs leading-relaxed text-ink-secondary">{caption}</p>}
     </div>
   );
 }

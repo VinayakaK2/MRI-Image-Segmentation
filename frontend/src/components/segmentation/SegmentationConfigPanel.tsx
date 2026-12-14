@@ -1,7 +1,7 @@
-import { Play, ShieldCheck, Square } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, ChevronRight, Play, ShieldCheck, Square } from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { InferenceLifecycleStage } from "@/hooks/use-segmentation";
-import { ANATOMICAL_CLASS_SPEC } from "@/theme/theme-context";
 import type { CheckpointOverview, HealthResponse, ModelSpecification } from "@/types/api";
 import { shortenSha256 } from "@/utils/formatters";
 
@@ -86,6 +86,8 @@ export function SegmentationConfigPanel({
   onCancelSegmentation,
   error,
 }: SegmentationConfigPanelProps) {
+  const [showCheckpointDetails, setShowCheckpointDetails] = useState(false);
+
   const selectedCheckpoint =
     checkpoints.find((c) => c.checkpoint_id === config.checkpointId) ?? checkpoints[0];
   const selectedCorruptionMeta = CORRUPTION_OPTIONS.find(
@@ -98,198 +100,200 @@ export function SegmentationConfigPanel({
       : "Running LightweightUNet2D inference & packaging masks…";
 
   return (
-    <section aria-labelledby="seg-config-heading" className="rounded-card border border-border-subtle bg-surface p-4 space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 id="seg-config-heading" className="text-base font-semibold text-ink">
-            Segmentation Configuration
-          </h2>
-          <p className="mt-0.5 text-[11px] text-ink-secondary">
-            Synchronous single-slice execution via POST /api/v1/inference/segment
-          </p>
+    <section
+      aria-labelledby="seg-config-heading"
+      className="flex h-full flex-col justify-between space-y-5 rounded-2xl border border-border-subtle/85 bg-surface p-5 sm:p-6"
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 id="seg-config-heading" className="text-base font-semibold text-ink">
+              Image Quality &amp; Segmentation Run
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              {model?.architecture ?? "LightweightUNet2D"} · Canonical checkpoint {selectedCheckpoint?.integrity_verified ? "verified" : "unverified"}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {selectedCheckpoint && (
+              <StatusBadge tone={selectedCheckpoint.integrity_verified ? "success" : "error"}>
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                <span>{selectedCheckpoint.integrity_verified ? "Verified" : "Unverified"}</span>
+              </StatusBadge>
+            )}
+            {health && (
+              <StatusBadge tone={health.model_initialized ? "accent" : "warning"}>
+                {health.device_active.toUpperCase()}
+              </StatusBadge>
+            )}
+          </div>
         </div>
-        {health && (
-          <StatusBadge tone={health.model_initialized ? "success" : "warning"}>
-            {health.device_active.toUpperCase()}
-          </StatusBadge>
-        )}
-      </div>
 
-      {/* Verified Model & Checkpoint Info */}
-      <div className="rounded-xl border border-border-subtle bg-surface-secondary/40 p-3 text-xs space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-medium text-ink-secondary">Architecture</span>
-          <span className="font-semibold text-ink">
-            {model?.architecture ?? "LightweightUNet2D"} ({model?.out_channels ?? 4} classes)
-          </span>
-        </div>
-
-        <div>
-          <label htmlFor="checkpoint-select" className="block text-[11px] font-medium text-ink-secondary">
-            Verified Checkpoint Registry
+        {/* Controlled Image-Quality Condition */}
+        <div className="space-y-2.5">
+          <label htmlFor="corruption-select" className="block text-xs font-medium text-ink-secondary">
+            Controlled Image-Quality Condition
           </label>
           <select
-            id="checkpoint-select"
-            value={config.checkpointId}
-            disabled={isRunning || checkpoints.length === 0}
+            id="corruption-select"
+            value={config.corruptionType}
+            disabled={isRunning}
             onChange={(e) =>
-              onChangeConfig((prev) => ({ ...prev, checkpointId: e.target.value }))
+              onChangeConfig((prev) => ({
+                ...prev,
+                corruptionType: e.target.value as CorruptionFamilyOption,
+              }))
             }
-            className="mt-1 w-full rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="w-full rounded-xl border border-border-subtle bg-surface px-3.5 py-2 text-xs font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {checkpoints.map((ckpt) => (
-              <option key={ckpt.checkpoint_id} value={ckpt.checkpoint_id}>
-                {ckpt.checkpoint_id} (Ep {ckpt.best_epoch ?? "?"}/{ckpt.epochs_completed})
+            {CORRUPTION_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>
-        </div>
 
-        {selectedCheckpoint && (
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="inline-flex items-center gap-1 text-ink-secondary">
-              <ShieldCheck className="h-3.5 w-3.5 text-status-success" aria-hidden="true" />
-              SHA-256: <span className="font-mono text-ink">{shortenSha256(selectedCheckpoint.verified_sha256 ?? selectedCheckpoint.expected_sha256, 10)}</span>
-            </span>
-            <StatusBadge tone={selectedCheckpoint.integrity_verified ? "success" : "error"}>
-              {selectedCheckpoint.integrity_verified ? "Verified" : "Unverified"}
-            </StatusBadge>
-          </div>
-        )}
+          {config.corruptionType !== "clean" && selectedCorruptionMeta?.tierLabels && (
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3" role="group" aria-label="Registered corruption severity">
+              {(["mild", "moderate", "severe"] as SeverityTierOption[]).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  disabled={isRunning}
+                  aria-pressed={config.severity === tier}
+                  onClick={() => onChangeConfig((prev) => ({ ...prev, severity: tier }))}
+                  title={selectedCorruptionMeta.tierLabels?.[tier]}
+                  className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                    config.severity === tier
+                      ? "border-accent bg-accent-subtle text-accent"
+                      : "border-border-subtle bg-surface-secondary/40 text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  {selectedCorruptionMeta.tierLabels?.[tier]}
+                </button>
+              ))}
+            </div>
+          )}
 
-        {/* Fixed Anatomical Class Mapping */}
-        <div className="flex flex-wrap gap-1.5 border-t border-border-subtle pt-2">
-          {ANATOMICAL_CLASS_SPEC.map((cls) => (
-            <span
-              key={cls.id}
-              className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 text-[10px] text-ink"
-            >
-              <span
-                className="h-2 w-2 rounded-sm"
-                style={{ backgroundColor: cls.cssVar }}
-                aria-hidden="true"
-              />
-              {cls.id}: {cls.code}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* Controlled Corruption Options */}
-      <div className="space-y-2">
-        <label htmlFor="corruption-select" className="block text-xs font-medium text-ink-secondary">
-          Controlled Image-Quality Condition
-        </label>
-        <select
-          id="corruption-select"
-          value={config.corruptionType}
-          disabled={isRunning}
-          onChange={(e) =>
-            onChangeConfig((prev) => ({
-              ...prev,
-              corruptionType: e.target.value as CorruptionFamilyOption,
-            }))
-          }
-          className="w-full rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {CORRUPTION_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-
-        {config.corruptionType !== "clean" && selectedCorruptionMeta?.tierLabels && (
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Registered corruption severity">
-            {(["mild", "moderate", "severe"] as SeverityTierOption[]).map((tier) => (
-              <button
-                key={tier}
-                type="button"
+          {config.corruptionType === "gaussian_noise" && (
+            <div>
+              <label htmlFor="noise-seed-input" className="block text-[11px] text-ink-secondary">
+                Optional Deterministic Noise Seed (blank = research manifest seed)
+              </label>
+              <input
+                id="noise-seed-input"
+                type="number"
+                min={0}
+                step={1}
+                value={config.noiseSeed}
                 disabled={isRunning}
-                aria-pressed={config.severity === tier}
-                onClick={() => onChangeConfig((prev) => ({ ...prev, severity: tier }))}
-                title={selectedCorruptionMeta.tierLabels?.[tier]}
-                className={`rounded-lg border px-2 py-1 text-[11px] font-medium capitalize transition-colors ${
-                  config.severity === tier
-                    ? "border-accent bg-accent-subtle text-accent"
-                    : "border-border-subtle bg-surface-secondary/50 text-ink-secondary hover:text-ink"
-                }`}
-              >
-                {selectedCorruptionMeta.tierLabels?.[tier]}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {config.corruptionType === "gaussian_noise" && (
-          <div>
-            <label htmlFor="noise-seed-input" className="block text-[11px] text-ink-secondary">
-              Optional Deterministic Noise Seed (blank = research manifest seed)
-            </label>
-            <input
-              id="noise-seed-input"
-              type="number"
-              min={0}
-              step={1}
-              value={config.noiseSeed}
-              disabled={isRunning}
-              onChange={(e) => onChangeConfig((prev) => ({ ...prev, noiseSeed: e.target.value }))}
-              placeholder="Auto (42 + idx*17 + slice)"
-              className="mt-1 w-full rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5 font-mono text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Supported Phase 5 Interventions */}
-      <div className="space-y-2 border-t border-border-subtle pt-3">
-        <div className="text-xs font-medium text-ink-secondary">
-          Optional Locked Mitigation Protocol
-        </div>
-        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Preprocessing restoration">
-          {(
-            [
-              { id: "none", label: "None" },
-              { id: "clahe", label: "CLAHE (0.01)" },
-              { id: "median", label: "Median (3×3)" },
-            ] as const
-          ).map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              disabled={isRunning}
-              aria-pressed={config.restorationMode === mode.id}
-              onClick={() =>
-                onChangeConfig((prev) => ({ ...prev, restorationMode: mode.id }))
-              }
-              className={`rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors ${
-                config.restorationMode === mode.id
-                  ? "border-accent bg-accent-subtle text-accent"
-                  : "border-border-subtle bg-surface-secondary/50 text-ink-secondary hover:text-ink"
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
+                onChange={(e) => onChangeConfig((prev) => ({ ...prev, noiseSeed: e.target.value }))}
+                placeholder="Auto (42 + idx*17 + slice)"
+                className="mt-1 w-full rounded-xl border border-border-subtle bg-surface px-3 py-1.5 font-mono text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+            </div>
+          )}
         </div>
 
-        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border-subtle bg-surface-secondary/30 p-2.5 text-xs">
-          <input
-            type="checkbox"
-            checked={config.morphology}
-            disabled={isRunning}
-            onChange={(e) =>
-              onChangeConfig((prev) => ({ ...prev, morphology: e.target.checked }))
-            }
-            className="mt-0.5 h-3.5 w-3.5 accent-[var(--accent)]"
-          />
-          <div>
-            <span className="font-medium text-ink">Morphological Post-Processing</span>
-            <span className="block text-[11px] text-ink-secondary">
-              LCC + small component removal (RV≥30, MYO≥50, LV≥30 px) &amp; MYO hole fill ≤16 px
+        {/* Supported Optional Mitigation & Morphology Controls */}
+        <div className="space-y-3 border-t border-border-subtle/70 pt-3.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs font-medium text-ink-secondary">
+              Optional Preprocessing
             </span>
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Preprocessing restoration">
+              {(
+                [
+                  { id: "none", label: "None" },
+                  { id: "clahe", label: "CLAHE (0.01)" },
+                  { id: "median", label: "Median (3×3)" },
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  disabled={isRunning}
+                  aria-pressed={config.restorationMode === mode.id}
+                  onClick={() =>
+                    onChangeConfig((prev) => ({ ...prev, restorationMode: mode.id }))
+                  }
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    config.restorationMode === mode.id
+                      ? "border-accent bg-accent-subtle text-accent"
+                      : "border-border-subtle bg-surface-secondary/40 text-ink-secondary hover:text-ink"
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </label>
+
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+            <input
+              type="checkbox"
+              checked={config.morphology}
+              disabled={isRunning}
+              onChange={(e) =>
+                onChangeConfig((prev) => ({ ...prev, morphology: e.target.checked }))
+              }
+              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+            />
+            <div>
+              <span className="font-medium text-ink">Morphological Post-Processing</span>
+              <span className="block text-[11px] text-ink-secondary">
+                Optional contour cleanup (largest component &amp; tiny myocardial hole fill ≤16 px)
+              </span>
+            </div>
+          </label>
+        </div>
+
+        {/* Collapsible Checkpoint & Provenance Details */}
+        <div className="border-t border-border-subtle/60 pt-2.5">
+          <button
+            type="button"
+            onClick={() => setShowCheckpointDetails((prev) => !prev)}
+            aria-expanded={showCheckpointDetails}
+            className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {showCheckpointDetails ? (
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>Checkpoint Registry &amp; SHA-256 Details</span>
+          </button>
+
+          {showCheckpointDetails && (
+            <div className="mt-2.5 space-y-2 text-xs">
+              <div>
+                <label htmlFor="checkpoint-select" className="block text-[11px] font-medium text-ink-secondary">
+                  Verified Checkpoint Registry
+                </label>
+                <select
+                  id="checkpoint-select"
+                  value={config.checkpointId}
+                  disabled={isRunning || checkpoints.length === 0}
+                  onChange={(e) =>
+                    onChangeConfig((prev) => ({ ...prev, checkpointId: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-border-subtle bg-surface px-3 py-1.5 text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {checkpoints.map((ckpt) => (
+                    <option key={ckpt.checkpoint_id} value={ckpt.checkpoint_id}>
+                      {ckpt.checkpoint_id} (Ep {ckpt.best_epoch ?? "?"}/{ckpt.epochs_completed})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {selectedCheckpoint && (
+                <div className="font-mono text-[11px] text-ink-secondary">
+                  SHA-256: <span className="text-ink">{shortenSha256(selectedCheckpoint.verified_sha256 ?? selectedCheckpoint.expected_sha256, 16)}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Synchronous Run Action & Honest Indeterminate Progress */}
@@ -322,7 +326,7 @@ export function SegmentationConfigPanel({
           <div
             role="status"
             aria-live="polite"
-            className="space-y-1.5 rounded-lg border border-border-subtle bg-surface-secondary/50 p-2.5 text-[11px] text-ink-secondary"
+            className="space-y-1.5 rounded-xl bg-surface-secondary/50 p-2.5 text-[11px] text-ink-secondary"
           >
             <div className="flex items-center justify-between">
               <span className="font-medium text-ink">{stageLabel}</span>
@@ -337,7 +341,7 @@ export function SegmentationConfigPanel({
         {error && (
           <div
             role="alert"
-            className="animate-workstation-enter rounded-lg border border-border-subtle bg-[var(--status-error-bg)] p-2.5 text-xs text-status-error"
+            className="animate-workstation-enter rounded-xl bg-[var(--status-error-bg)] p-3 text-xs text-status-error"
           >
             <div className="font-semibold">Inference Failed</div>
             <p className="mt-0.5 text-[11px]">{error.message}</p>

@@ -121,37 +121,44 @@ export function SegmentationResultViewer({
       : "Select a patient and ED slice to inspect the authentic source MRI.";
 
   return (
-    <section aria-labelledby="mri-viewer-heading" className="rounded-card border border-border-subtle bg-surface p-4 space-y-3">
-      {/* Header & Mode Switcher */}
-      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 id="mri-viewer-heading" className="text-base font-semibold text-ink">
+    <section
+      aria-labelledby="mri-viewer-heading"
+      className="space-y-5 rounded-2xl border border-border-subtle/85 bg-surface p-5 sm:p-7"
+    >
+      {/* Clean Header & Result Stage/Coordinate Toggles */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1">
+          <h2 id="mri-viewer-heading" className="text-lg font-semibold text-ink">
             Interactive MRI &amp; Segmentation Viewer
           </h2>
-          <p className="mt-0.5 text-[11px] text-ink-secondary">
+          <p className="text-xs text-ink-secondary">
             {result
-              ? `Showing ${result.metadata.patient_id} slice ${result.metadata.slice_index} · ${
-                  maskSourceStage === "raw" ? "Stage 3 Raw Prediction" : "Stage 4 Final Prediction"
+              ? `Inspecting ${result.metadata.patient_id} · Slice ${result.metadata.slice_index} (${result.metadata.pathology_group}) · ${
+                  maskSourceStage === "raw"
+                    ? "Raw Model Prediction"
+                    : result.postprocessing_applied
+                      ? "Post-Processed Prediction"
+                      : "Final Prediction"
                 }`
               : slicePreview
-                ? `Loaded source slice: ${slicePreview.patient_id} slice ${slicePreview.slice_index} (${slicePreview.height}×${slicePreview.width})`
-                : "Awaiting slice selection"}
+                ? `Loaded ${slicePreview.patient_id} · Slice ${slicePreview.slice_index} (${slicePreview.height}×${slicePreview.width}) — click Run Segmentation above to generate cardiac contours`
+                : "Select an ACDC test patient and slice to begin inspection"}
           </p>
         </div>
 
-        {/* Raw vs Post-Processed + Space Toggles when inference result is loaded */}
+        {/* Raw vs Post-Processed + Coordinate Space Toggles when inference result is loaded */}
         {result && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <div
               role="group"
               aria-label="Prediction stage selector"
-              className="inline-flex rounded-xl border border-border-subtle bg-surface-secondary p-0.5"
+              className="inline-flex rounded-xl border border-border-subtle bg-surface-secondary/70 p-0.5"
             >
               <button
                 type="button"
                 aria-pressed={maskSourceStage === "final"}
                 onClick={() => onChangeMaskSourceStage("final")}
-                className={`rounded-[9px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`rounded-[9px] px-3 py-1 text-xs font-medium transition-colors ${
                   maskSourceStage === "final"
                     ? "bg-surface text-ink shadow-sm"
                     : "text-ink-secondary hover:text-ink"
@@ -163,7 +170,7 @@ export function SegmentationResultViewer({
                 type="button"
                 aria-pressed={maskSourceStage === "raw"}
                 onClick={() => onChangeMaskSourceStage("raw")}
-                className={`rounded-[9px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`rounded-[9px] px-3 py-1 text-xs font-medium transition-colors ${
                   maskSourceStage === "raw"
                     ? "bg-surface text-ink shadow-sm"
                     : "text-ink-secondary hover:text-ink"
@@ -177,13 +184,13 @@ export function SegmentationResultViewer({
               <div
                 role="group"
                 aria-label="Coordinate space selector"
-                className="inline-flex rounded-xl border border-border-subtle bg-surface-secondary p-0.5"
+                className="inline-flex rounded-xl border border-border-subtle bg-surface-secondary/70 p-0.5"
               >
                 <button
                   type="button"
                   aria-pressed={effectiveSpace === "display_space"}
                   onClick={() => onChangeSpace("display_space")}
-                  className={`rounded-[9px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`rounded-[9px] px-3 py-1 text-xs font-medium transition-colors ${
                     effectiveSpace === "display_space"
                       ? "bg-surface text-ink shadow-sm"
                       : "text-ink-secondary hover:text-ink"
@@ -195,7 +202,7 @@ export function SegmentationResultViewer({
                   type="button"
                   aria-pressed={effectiveSpace === "model_space"}
                   onClick={() => onChangeSpace("model_space")}
-                  className={`rounded-[9px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`rounded-[9px] px-3 py-1 text-xs font-medium transition-colors ${
                     effectiveSpace === "model_space"
                       ? "bg-surface text-ink shadow-sm"
                       : "text-ink-secondary hover:text-ink"
@@ -209,8 +216,8 @@ export function SegmentationResultViewer({
         )}
       </div>
 
-      {/* View Mode Tabs */}
-      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Viewer display modes">
+      {/* View Mode Pills */}
+      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Viewer display modes">
         {VIEW_MODES.map((item) => {
           const disabled =
             (item.requiresResult && !result) || (item.requiresGt && !gtAvailable);
@@ -226,15 +233,15 @@ export function SegmentationResultViewer({
               title={
                 disabled
                   ? item.requiresGt && !gtAvailable
-                    ? "Ground truth unavailable for this slice"
-                    : "Run segmentation to unlock this view"
+                    ? "Reference ground truth unavailable for this slice"
+                    : "Run segmentation to inspect this mode"
                   : item.label
               }
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 active
                   ? "border-accent bg-accent-subtle text-accent"
-                  : "border-border-subtle bg-surface-secondary/40 text-ink hover:border-accent/60"
-              } disabled:cursor-not-allowed disabled:opacity-40`}
+                  : "border-border-subtle bg-surface-secondary/35 text-ink hover:border-accent/60"
+              } disabled:cursor-not-allowed disabled:opacity-55`}
             >
               {item.label}
             </button>
@@ -244,18 +251,11 @@ export function SegmentationResultViewer({
 
       {/* Cropping / Alignment Geometry Warning */}
       {result?.geometry.was_cropped && effectiveSpace === "display_space" && (
-        <div className="flex items-start gap-2 rounded-lg border border-border-subtle bg-[var(--status-warning-bg)] px-3 py-2 text-[11px] text-status-warning">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-border-subtle bg-[var(--status-warning-bg)] px-4 py-2.5 text-xs text-status-warning">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
             This slice ({result.geometry.original_height}×{result.geometry.original_width}) exceeded 256×256 and was center-cropped for inference. Peripheral cropped borders remain Background (0) in restored display space.
           </span>
-        </div>
-      )}
-
-      {!result && (
-        <div className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface-secondary/30 px-3 py-1.5 text-[11px] text-ink-secondary">
-          <span>Pre-inference inspection mode — configure parameters and click Run Segmentation to compute masks &amp; metrics.</span>
-          <StatusBadge tone="neutral">Pre-Inference</StatusBadge>
         </div>
       )}
 
@@ -277,8 +277,19 @@ export function SegmentationResultViewer({
           onToggleClass={onToggleClass}
         />
       ) : (
-        <div className="flex min-h-[300px] items-center justify-center rounded-xl border border-border-subtle bg-[var(--mri-canvas-bg)] p-6 text-xs text-slate-400">
+        <div className="flex h-[340px] items-center justify-center rounded-2xl border border-border-subtle bg-[var(--mri-canvas-bg)] p-6 text-sm text-slate-400">
           {isLoadingPreview ? "Loading source MRI slice…" : "Select an ACDC test patient and slice to display."}
+        </div>
+      )}
+
+      {!result && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+          <span>
+            {gtAvailable
+              ? "Reference ground truth is available — switch to the Ground Truth tab above to inspect expert contours before running segmentation."
+              : "Reference ground truth is unavailable for this slice."}
+          </span>
+          <StatusBadge tone="neutral">Pre-Inference</StatusBadge>
         </div>
       )}
     </section>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { ViewerRenderMode } from "@/components/segmentation/MedicalImageViewer";
 import { PreprocessingInspectionPanel } from "@/components/segmentation/PreprocessingInspectionPanel";
+import { QualityComparisonPanel } from "@/components/segmentation/QualityComparisonPanel";
 import {
   SegmentationConfigPanel,
   type SegmentationFormConfig,
@@ -171,17 +172,21 @@ export function SegmentationPage() {
       : null;
 
   const checkpoints = overviewQuery.data?.checkpoints ?? [];
+  const activeConditionLabel =
+    config.corruptionType === "clean"
+      ? "Clean Baseline"
+      : `${config.corruptionType.replace(/_/g, " ")} (${config.severity})`;
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[1160px] space-y-8 pb-16 pt-1 sm:space-y-10">
       {/* Workspace Header */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-[24px] font-semibold tracking-tight text-ink sm:text-[26px]">
-            MRI Segmentation Workspace
+        <div className="max-w-2xl space-y-1.5">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink sm:text-[30px]">
+            Cardiac MRI Segmentation
           </h1>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Dataset-backed synchronous LightweightUNet2D inference, preprocessing inspection, and mask analysis
+          <p className="text-[15px] leading-relaxed text-ink-secondary">
+            Inspect cardiac anatomy, compare reference contours with model-generated segmentation, and examine the effects of image-quality variations.
           </p>
         </div>
 
@@ -194,12 +199,15 @@ export function SegmentationPage() {
               {selectedPatientId} · Slice {selectedSliceIndex}
             </StatusBadge>
           )}
+          <StatusBadge tone={config.corruptionType === "clean" ? "neutral" : "warning"}>
+            <span className="capitalize">{activeConditionLabel}</span>
+          </StatusBadge>
         </div>
       </header>
 
-      {/* Main Responsive Grid: Controls Left Rail + Image/Pipeline Right Column */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className="space-y-4 xl:col-span-4">
+      {/* Top Horizontal Clinical Control Deck (Study Selection + Quality/Run side-by-side) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-6">
           <StudySelectionPanel
             patients={patients}
             isLoadingPatients={patientsQuery.isLoading}
@@ -216,7 +224,9 @@ export function SegmentationPage() {
             onSelectPatient={handleSelectPatient}
             onSelectSlice={handleSelectSlice}
           />
+        </div>
 
+        <div className="lg:col-span-6">
           <SegmentationConfigPanel
             model={overviewQuery.data?.model}
             checkpoints={checkpoints}
@@ -231,47 +241,49 @@ export function SegmentationPage() {
             error={inferenceError}
           />
         </div>
+      </div>
 
-        <div className="space-y-5 xl:col-span-8">
-          <SegmentationResultViewer
-            slicePreview={slicePreview}
-            isLoadingPreview={previewQuery.isLoading}
+      {/* Primary Centerpiece: Full-Width MRI Inspection Workspace */}
+      <SegmentationResultViewer
+        slicePreview={slicePreview}
+        isLoadingPreview={previewQuery.isLoading}
+        result={activeResult}
+        mode={viewerMode}
+        onChangeMode={setViewerMode}
+        space={viewerSpace}
+        onChangeSpace={setViewerSpace}
+        maskSourceStage={maskSourceStage}
+        onChangeMaskSourceStage={setMaskSourceStage}
+        opacity={overlayOpacity}
+        onChangeOpacity={setOverlayOpacity}
+        classVisibility={classVisibility}
+        onToggleClass={handleToggleClass}
+      />
+
+      {/* Supporting Views & Technical Transparency (Rendered in full spacious width when result exists) */}
+      {activeResult && (
+        <div className="space-y-8 sm:space-y-10">
+          <QualityComparisonPanel result={activeResult} />
+
+          <SegmentationMetricsPanel result={activeResult} />
+
+          <SegmentationPipelineTimeline
             result={activeResult}
-            mode={viewerMode}
-            onChangeMode={setViewerMode}
-            space={viewerSpace}
-            onChangeSpace={setViewerSpace}
-            maskSourceStage={maskSourceStage}
-            onChangeMaskSourceStage={setMaskSourceStage}
-            opacity={overlayOpacity}
-            onChangeOpacity={setOverlayOpacity}
-            classVisibility={classVisibility}
-            onToggleClass={handleToggleClass}
+            onInspectStageMode={(nextMode, useRaw, nextSpace) => {
+              setViewerMode(nextMode);
+              setMaskSourceStage(useRaw ? "raw" : "final");
+              if (nextSpace) {
+                setViewerSpace(nextSpace);
+              }
+            }}
           />
-
-          {activeResult && (
-            <>
-              <SegmentationPipelineTimeline
-                result={activeResult}
-                onInspectStageMode={(nextMode, useRaw, nextSpace) => {
-                  setViewerMode(nextMode);
-                  setMaskSourceStage(useRaw ? "raw" : "final");
-                  if (nextSpace) {
-                    setViewerSpace(nextSpace);
-                  }
-                }}
-              />
-
-              <SegmentationMetricsPanel result={activeResult} />
-            </>
-          )}
 
           <PreprocessingInspectionPanel
-            stages={activeResult?.preprocessing_stages}
-            geometry={activeResult?.geometry}
+            stages={activeResult.preprocessing_stages}
+            geometry={activeResult.geometry}
           />
         </div>
-      </div>
+      )}
     </div>
   );
 }

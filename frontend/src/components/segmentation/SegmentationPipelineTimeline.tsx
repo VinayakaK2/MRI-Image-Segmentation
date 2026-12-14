@@ -71,20 +71,20 @@ function StageCardThumbnail({
   }, [width, height, mriBase64, maskBase64, mode]);
 
   return (
-    <div className="flex h-28 items-center justify-center overflow-hidden rounded-lg bg-[var(--mri-canvas-bg)] p-1.5">
+    <div className="flex h-36 items-center justify-center overflow-hidden rounded-xl bg-[var(--mri-canvas-bg)] p-2">
       <canvas
         ref={canvasRef}
         width={width}
         height={height}
         aria-label={title}
-        className="max-h-full max-w-full object-contain"
+        className="h-full max-h-full max-w-full object-contain"
         style={{ aspectRatio: `${width} / ${height}` }}
       />
     </div>
   );
 }
 
-/** 5-stage visual pipeline timeline separating original MRI, model tensor, raw argmax, morphology, and overlay. */
+/** 5-stage visual pipeline timeline separating original MRI, prepared input, raw mask, morphology, and overlay. */
 export function SegmentationPipelineTimeline({
   result,
   onInspectStageMode,
@@ -96,9 +96,9 @@ export function SegmentationPipelineTimeline({
       id: "stage-1",
       step: "Stage 1",
       name: "Original MRI",
-      explanation: `Raw ACDC frame${result.metadata.ed_frame} short-axis slice (${result.geometry.original_height}×${result.geometry.original_width})`,
+      explanation: `Original short-axis End-Diastole frame (${result.geometry.original_height}×${result.geometry.original_width})`,
       dims: `${result.geometry.original_width} × ${result.geometry.original_height}`,
-      sourceBadge: "Backend Display-Space",
+      sourceBadge: "Original Display Space",
       mode: "mri" as const,
       width: result.input_preview_display_space.width,
       height: result.input_preview_display_space.height,
@@ -109,10 +109,10 @@ export function SegmentationPipelineTimeline({
     {
       id: "stage-2",
       step: "Stage 2",
-      name: "Preprocessed MRI",
-      explanation: `Final float32 tensor (${result.geometry.model_width}×${result.geometry.model_height}) fed to U-Net (${result.metadata.registered_experiment_arm})`,
+      name: "Prepared Input",
+      explanation: `Standardized ${result.geometry.model_width}×${result.geometry.model_height} normalized slice sent to model`,
       dims: `${result.input_preview_model_space.width} × ${result.input_preview_model_space.height}`,
-      sourceBadge: "Backend Model Input",
+      sourceBadge: "Model Input Space",
       mode: "mri" as const,
       width: result.input_preview_model_space.width,
       height: result.input_preview_model_space.height,
@@ -124,9 +124,9 @@ export function SegmentationPipelineTimeline({
       id: "stage-3",
       step: "Stage 3",
       name: "Raw Prediction",
-      explanation: "Discrete categorical mask from argmax(logits) BEFORE morphology (raw probabilities not returned)",
+      explanation: "Initial discrete anatomical mask before optional cleanup (no probability map)",
       dims: `${result.raw_model_space_mask.width} × ${result.raw_model_space_mask.height}`,
-      sourceBadge: "Backend Argmax Mask",
+      sourceBadge: "Raw Model Output",
       mode: "mask" as const,
       width: result.raw_model_space_mask.width,
       height: result.raw_model_space_mask.height,
@@ -139,10 +139,10 @@ export function SegmentationPipelineTimeline({
       step: "Stage 4",
       name: "Post-Processed",
       explanation: result.postprocessing_applied
-        ? "After LCC + small component pruning & MYO hole fill (≤16 px)"
-        : "No post-processing enabled — identical to Stage 3 raw prediction",
+        ? "Cleaned contour mask after component pruning & tiny hole fill"
+        : "No cleanup applied — identical to Stage 3 raw prediction",
       dims: `${result.model_space_mask.width} × ${result.model_space_mask.height}`,
-      sourceBadge: result.postprocessing_applied ? "Backend Morphology" : "Unmodified (Raw)",
+      sourceBadge: result.postprocessing_applied ? "Morphology Applied" : "Unmodified (Raw)",
       mode: "mask" as const,
       width: result.model_space_mask.width,
       height: result.model_space_mask.height,
@@ -154,9 +154,9 @@ export function SegmentationPipelineTimeline({
       id: "stage-5",
       step: "Stage 5",
       name: "Final Overlay",
-      explanation: "Final categorical mask composited transparently atop Original MRI for visual review",
+      explanation: "Final anatomical labels overlaid transparently atop the Original MRI",
       dims: `${result.geometry.original_width} × ${result.geometry.original_height}`,
-      sourceBadge: "Visualization Composite",
+      sourceBadge: "Visual Review Overlay",
       mode: "overlay" as const,
       width: result.input_preview_display_space.width,
       height: result.input_preview_display_space.height,
@@ -171,15 +171,15 @@ export function SegmentationPipelineTimeline({
   return (
     <section
       aria-labelledby="pipeline-timeline-heading"
-      className="animate-workstation-enter rounded-card border border-border-subtle bg-surface p-4 space-y-3"
+      className="animate-workstation-enter space-y-5 rounded-2xl border border-border-subtle/85 bg-surface p-5 sm:p-7"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="pipeline-timeline-heading" className="text-base font-semibold text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <h2 id="pipeline-timeline-heading" className="text-lg font-semibold text-ink">
             5-Stage Segmentation Pipeline
           </h2>
-          <p className="mt-0.5 text-[11px] text-ink-secondary">
-            Execution telemetry: {result.metadata.inference_duration_ms.toFixed(1)} ms on {result.metadata.device.toUpperCase()} · Logits/probabilities not returned (categorical argmax only)
+          <p className="text-xs text-ink-secondary">
+            Click any step to focus it in the viewer above · Executed in {result.metadata.inference_duration_ms.toFixed(1)} ms ({result.metadata.device.toUpperCase()}) · Categorical mask only (no probability maps)
           </p>
         </div>
         <StatusBadge tone={result.postprocessing_applied ? "accent" : "neutral"}>
@@ -188,11 +188,11 @@ export function SegmentationPipelineTimeline({
         </StatusBadge>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {stages.map((st, idx) => {
           const isSelected = idx === selectedStageIdx;
           return (
-            <div key={st.id} className="relative flex items-stretch">
+            <div key={st.id} className="flex items-stretch gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -200,15 +200,15 @@ export function SegmentationPipelineTimeline({
                   st.onOpen?.();
                 }}
                 aria-pressed={isSelected}
-                className={`flex w-full flex-col justify-between rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`flex w-full flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isSelected
-                    ? "border-accent bg-accent-subtle/40"
-                    : "border-border-subtle bg-surface-secondary/30 hover:border-accent/60"
+                    ? "border-accent bg-accent-subtle/35"
+                    : "border-border-subtle/80 bg-surface-secondary/20 hover:border-accent/60"
                 }`}
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-1 text-[10px]">
-                    <span className="font-semibold uppercase tracking-wide text-accent">{st.step}</span>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-accent">{st.step}</span>
                     <span className="font-mono text-ink-secondary">{st.dims}</span>
                   </div>
                   <StageCardThumbnail
@@ -219,18 +219,18 @@ export function SegmentationPipelineTimeline({
                     maskBase64={st.maskBase64}
                     mode={st.mode}
                   />
-                  <div>
+                  <div className="space-y-1">
                     <div className="text-xs font-semibold text-ink">{st.name}</div>
-                    <p className="mt-0.5 text-[11px] leading-snug text-ink-secondary">{st.explanation}</p>
+                    <p className="text-xs leading-relaxed text-ink-secondary">{st.explanation}</p>
                   </div>
                 </div>
-                <div className="mt-2 border-t border-border-subtle pt-1.5 text-[10px] font-medium text-ink-secondary">
+                <div className="mt-3 border-t border-border-subtle/60 pt-2 text-[11px] font-medium text-ink-secondary">
                   {st.sourceBadge}
                 </div>
               </button>
               {idx < stages.length - 1 && (
                 <ArrowRight
-                  className="mx-0.5 hidden h-3.5 w-3.5 shrink-0 self-center text-ink-secondary lg:block"
+                  className="hidden h-4 w-4 shrink-0 self-center text-ink-secondary/60 lg:block"
                   aria-hidden="true"
                 />
               )}
@@ -239,10 +239,10 @@ export function SegmentationPipelineTimeline({
         })}
       </div>
 
-      <div className="rounded-lg border border-border-subtle bg-surface-secondary/40 px-3 py-2 text-[11px] text-ink-secondary">
-        <span className="font-semibold text-ink">{activeStage.step} ({activeStage.name}): </span>
-        {activeStage.explanation} · Origin: <span className="font-medium text-ink">{activeStage.sourceBadge}</span>
-      </div>
+      <p className="border-t border-border-subtle/60 pt-3 text-xs text-ink-secondary">
+        <span className="font-medium text-ink">{activeStage.step} ({activeStage.name}): </span>
+        {activeStage.explanation} · Source: <span className="text-ink">{activeStage.sourceBadge}</span>
+      </p>
     </section>
   );
 }

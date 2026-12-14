@@ -44,9 +44,23 @@ describe("Segmentation Workspace (/segmentation)", () => {
 
   it("loads ACDC test cohort, executes synchronous inference with exact payload, and separates raw vs post-processed stages", async () => {
     const user = userEvent.setup();
+    const blurredMock = {
+      ...MOCK_SEGMENT_RESPONSE_OK,
+      metadata: {
+        ...MOCK_SEGMENT_RESPONSE_OK.metadata,
+        applied_corruption: {
+          family: "gaussian_blur",
+          severity: "severe",
+          parameter_value: 2.5,
+          units: "pixels",
+          seed: null,
+        },
+      },
+    };
     const inferSpy = vi
       .spyOn(inferenceApi, "executeSegmentationInference")
-      .mockResolvedValue(MOCK_SEGMENT_RESPONSE_OK);
+      .mockResolvedValueOnce(blurredMock)
+      .mockResolvedValueOnce(MOCK_SEGMENT_RESPONSE_OK);
 
     renderSegmentationWorkspace();
 
@@ -70,12 +84,28 @@ describe("Segmentation Workspace (/segmentation)", () => {
       mitigation: { clahe: false, median: false, morphology: true },
     });
 
-    // Pipeline, preprocessing stages, raw vs post-processed toggles, and GT metrics appear
+    // Pipeline, quality comparison, metrics, and preprocessing stages appear
     expect(await screen.findByText("5-Stage Segmentation Pipeline")).toBeInTheDocument();
     expect(screen.getByText("4. Per-Slice Z-Score Model Tensor")).toBeInTheDocument();
+    expect(screen.getByText("Image-Quality Variation Context")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Compare With Clean Baseline/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Raw Argmax" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Post-Processed" })).toBeInTheDocument();
     expect(screen.getByText("0.9102")).toBeInTheDocument();
+
+    // Expandable technical telemetry reveals float32 intensity stats and geometry bounds
+    await user.click(
+      screen.getByRole("button", {
+        name: /Technical Telemetry \(Float32 Tensor Stats, Geometry Bounds & Display Mapping\)/i,
+      })
+    );
+    expect(screen.getByText(/Geometry Record:/i)).toBeInTheDocument();
+
+    // Opt-in side-by-side clean comparison calls backend once with clean condition
+    await user.click(screen.getByRole("button", { name: /Compare With Clean Baseline/i }));
+    expect(inferSpy).toHaveBeenCalledTimes(2);
+    expect(inferSpy.mock.calls[1][0].corruption).toEqual({ type: "clean" });
+    expect(await screen.findByText("Clean Input + Prediction")).toBeInTheDocument();
 
     // Zoom, Reset, Class toggles, Opacity slider
     await user.click(screen.getByRole("button", { name: "Zoom in" }));

@@ -61,12 +61,24 @@ describe("Application shell, navigation, theme persistence, and backend status",
     // Navigate to implemented Segmentation Workspace
     await user.click(within(nav).getByRole("link", { name: /Segmentation/i }));
     expect(
-      await screen.findByRole("heading", { name: "MRI Segmentation Workspace" })
+      await screen.findByRole("heading", { name: "Cardiac MRI Segmentation" })
     ).toBeInTheDocument();
 
-    // Navigate to unimplemented route (/robustness) and verify honest state
+    // Navigate to implemented Robustness workspace
     await user.click(within(nav).getByRole("link", { name: /Robustness/i }));
-    expect(await screen.findByRole("heading", { name: "Robustness" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Image Quality & Segmentation Performance" })
+    ).toBeInTheDocument();
+
+    // Navigate to implemented Mitigation workspace
+    await user.click(within(nav).getByRole("link", { name: /Mitigation/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Segmentation Recovery & Mitigation" })
+    ).toBeInTheDocument();
+
+    // Navigate to unimplemented route (/analytics) and verify honest state
+    await user.click(within(nav).getByRole("link", { name: /Analytics/i }));
+    expect(await screen.findByRole("heading", { name: "Analytics" })).toBeInTheDocument();
     expect(screen.getByText("Not Yet Implemented")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Return to Research Overview/i })).toBeInTheDocument();
   });
